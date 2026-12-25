@@ -43,7 +43,7 @@ export const siteConfig = {
   subtitle: "代码落于毫秒，想象浮于星海",
   description:
     "animasomni 的个人空间：全栈开发（Java 后端为主），专注复杂调度求解、MySQL 底层机制、Docker 容器、轻快现代前端与 AI 工程实践。",
-  siteUrl: "https://animasomni.github.io",
+  siteUrl: "https://animasomni.cn",
   lang: "zh-CN",
   established: 2022,
   author: {

@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://animasomni.github.io",
+  site: "https://animasomni.cn",
   trailingSlash: "always",
   compressHTML: true,
   devToolbar: {
