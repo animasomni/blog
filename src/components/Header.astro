@@ -38,7 +38,9 @@ const isActive = (href: string) => {
           fill="var(--cyan)"
         />
       </svg>
-      <span class="brand-word">{siteConfig.brand}<b>.</b></span>
+      <span class="brand-word" data-cjk={/[\u4e00-\u9fa5]/.test(siteConfig.brand) ? "true" : undefined}>
+        {siteConfig.brand}{!/[\u4e00-\u9fa5]/.test(siteConfig.brand) && <b>.</b>}
+      </span>
     </a>
 
     <nav id="site-nav" class="nav-pill" aria-label="主导航">

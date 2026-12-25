@@ -1,0 +1,19 @@
+{
+  "default": "animasomni",
+  "profiles": {
+    "animasomni": {
+      "siteUrl": "https://animasomni.cn",
+      "title": "animasomni",
+      "brand": "animasomni",
+      "icpNumber": "",
+      "icpUrl": "https://beian.miit.gov.cn/"
+    },
+    "ning348": {
+      "siteUrl": "https://ning348.cn",
+      "title": "宁的dreamscape",
+      "brand": "宁的dreamscape",
+      "icpNumber": "浙ICP备2026063111号-1",
+      "icpUrl": "https://beian.miit.gov.cn/"
+    }
+  }
+}

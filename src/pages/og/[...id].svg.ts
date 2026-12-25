@@ -311,7 +311,7 @@ function renderSiteCard(postCount: number, categoryCount: number): string {
       <text x="100" y="98" font-family="${FONT_MONO}" font-size="15" font-weight="500" letter-spacing="2" fill="#38f6ff">${escapeXml(SITE_HOST.toUpperCase())} · DIGITAL SPACE</text>
     </g>
 
-    <text x="76" y="206" font-family="${FONT_SANS}" font-size="76" font-weight="700" letter-spacing="-1.5" fill="#f3f6fc">${escapeXml(siteConfig.brand)}</text>
+    <text x="76" y="206" font-family="${FONT_SANS}" font-size="${measureUnits(siteConfig.brand) > 8.5 ? 58 : 76}" font-weight="700" letter-spacing="-1.2" fill="#f3f6fc">${escapeXml(siteConfig.brand)}</text>
     <text x="76" y="268" font-family="${FONT_SANS}" font-size="30" font-weight="600" fill="url(#og-spectrum)">${escapeXml(siteConfig.subtitle)}</text>
     <text x="76" y="324" font-family="${FONT_SANS}" font-size="21" fill="#939db8">${bioTspans}</text>
 

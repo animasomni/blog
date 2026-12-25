@@ -6,6 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+ARG SITE_PROFILE=animasomni
+ENV SITE_PROFILE=${SITE_PROFILE}
 ARG PUBLIC_GUESTBOOK_API=/api/guestbook
 ENV PUBLIC_GUESTBOOK_API=${PUBLIC_GUESTBOOK_API}
 

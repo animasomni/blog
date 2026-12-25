@@ -1,3 +1,13 @@
+import domainsConfig from "@config/domains.json";
+
+export interface DomainProfile {
+  siteUrl: string;
+  title: string;
+  brand: string;
+  icpNumber: string;
+  icpUrl: string;
+}
+
 export interface NavItem {
   index: string;
   label: string;
@@ -37,13 +47,29 @@ export interface FriendLink {
   accent: "cyan" | "violet" | "rose";
 }
 
+const profiles: Record<string, DomainProfile> = domainsConfig.profiles;
+const profileKey = (
+  import.meta.env.SITE_PROFILE ||
+  process.env.SITE_PROFILE ||
+  domainsConfig.default
+).trim();
+const activeDomain = profiles[profileKey];
+if (!activeDomain) {
+  throw new Error(
+    `Unknown SITE_PROFILE "${profileKey}". Expected one of: ${Object.keys(profiles).join(", ")}`
+  );
+}
+
 export const siteConfig = {
-  title: "animasomni",
-  brand: "animasomni",
+  title: activeDomain.title,
+  brand: activeDomain.brand,
   subtitle: "代码落于毫秒，想象浮于星海",
   description:
     "animasomni 的个人空间：全栈开发（Java 后端为主），专注复杂调度求解、MySQL 底层机制、Docker 容器、轻快现代前端与 AI 工程实践。",
-  siteUrl: "https://animasomni.cn",
+  siteUrl: activeDomain.siteUrl,
+  icp: activeDomain.icpNumber.trim()
+    ? { number: activeDomain.icpNumber.trim(), url: activeDomain.icpUrl }
+    : null,
   lang: "zh-CN",
   established: 2022,
   author: {

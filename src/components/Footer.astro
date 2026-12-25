@@ -38,7 +38,15 @@ const year = new Date().getFullYear();
     </div>
 
     <div class="footer-bottom">
-      <span>© {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.license.name}</span>
+      <span>
+        © {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.license.name}
+        {siteConfig.icp && (
+          <>
+            {" · "}
+            <a class="icp-link" href={siteConfig.icp.url} target="_blank" rel="noopener noreferrer">{siteConfig.icp.number}</a>
+          </>
+        )}
+      </span>
       <span style="color: var(--cyan);">基于 Astro 7 · Vite 8 · Tailwind v4 构建</span>
     </div>
   </div>

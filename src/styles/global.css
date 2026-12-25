@@ -429,6 +429,14 @@ summary:focus-visible,
   font-size: 24px;
   line-height: 1;
   letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.brand-word[data-cjk="true"] {
+  font-family: var(--cn);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .brand-word b {
@@ -1826,8 +1834,16 @@ summary:focus-visible,
   color: var(--muted);
 }
 
-.footer-links a:hover {
+.footer-links a:hover,
+.icp-link:hover {
   color: var(--cyan);
+}
+
+.icp-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+  transition: color 0.2s ease;
 }
 
 .footer-bottom {
@@ -4177,6 +4193,10 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
 
   .brand-word {
     font-size: 17.5px;
+  }
+
+  .brand-word[data-cjk="true"] {
+    font-size: 15px;
   }
 
   .brand-mark {

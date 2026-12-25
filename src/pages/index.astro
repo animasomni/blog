@@ -285,7 +285,15 @@ const depthMotes = [
         </div>
 
         <div class="stage-footer-bar st" style="--i: 3;">
-          <span>© {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.subtitle}</span>
+          <span>
+            © {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.subtitle}
+            {siteConfig.icp && (
+              <>
+                {" · "}
+                <a class="icp-link" href={siteConfig.icp.url} target="_blank" rel="noopener noreferrer">{siteConfig.icp.number}</a>
+              </>
+            )}
+          </span>
           <div class="stage-footer-links">
             <a href="/archive/">文章</a>
             <a href="/lab/">实验室</a>
