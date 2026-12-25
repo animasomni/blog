@@ -56,6 +56,7 @@ html {
   scroll-padding-top: 96px;
   background-color: var(--void);
   color: var(--paper);
+  overflow-x: clip;
 }
 
 body {
@@ -307,6 +308,7 @@ summary:focus-visible,
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   overflow: hidden;
+  backface-visibility: hidden;
   transform: perspective(950px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition: border-color 0.28s ease, box-shadow 0.32s ease, background-color 0.28s ease,
     transform 0.16s ease-out;
@@ -454,6 +456,7 @@ summary:focus-visible,
   border-radius: 999px;
   font-size: 13px;
   color: var(--muted);
+  white-space: nowrap;
   transition: color 0.2s, background-color 0.2s;
 }
 
@@ -499,6 +502,7 @@ summary:focus-visible,
   font-size: 10.5px;
   letter-spacing: 0.08em;
   color: var(--muted);
+  white-space: nowrap;
   transition: color 0.2s, border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 
@@ -1329,8 +1333,12 @@ summary:focus-visible,
   font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   transition: color 0.2s;
+}
+
+.article-header .kicker {
+  display: flex;
 }
 
 .article-back:hover {
@@ -1974,6 +1982,8 @@ summary:focus-visible,
   font-family: var(--mono);
   font-size: 10px;
   color: var(--muted);
+  white-space: nowrap;
+  flex: none;
   transition: color 0.2s, border-color 0.2s;
 }
 
@@ -2609,8 +2619,8 @@ summary:focus-visible,
   }
 }
 
-/* ---------- Tablet Breakpoint (<= 1040px) ---------- */
-@media (max-width: 1040px) {
+/* ---------- Compact Desktop Header Breakpoint (<= 1220px) ---------- */
+@media (max-width: 1220px) {
   .header-inner {
     display: flex;
     justify-content: space-between;
@@ -2620,6 +2630,10 @@ summary:focus-visible,
   .tool-kbd {
     display: none;
   }
+}
+
+/* ---------- Tablet Breakpoint (<= 1040px) ---------- */
+@media (max-width: 1040px) {
   .shell {
     padding: 0 28px;
   }
@@ -2820,42 +2834,7 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
   opacity: 0.85;
 }
 
-@media (max-width: 768px) {
-  :root {
-    --header-h: 64px;
-  }
-
-  .header-inner {
-    padding: 0 16px;
-  }
-
-  .shell {
-    padding: 0 18px;
-  }
-
-  .field-hint {
-    display: none;
-  }
-
-  .brand-word {
-    font-size: 20px;
-  }
-
-  .brand-mark {
-    width: 26px;
-    height: 26px;
-  }
-
-  .tool-label-desktop,
-  .tool-kbd {
-    display: none;
-  }
-
-  .tool-btn {
-    padding: 8px 9px;
-    min-height: 40px;
-  }
-
+@media (max-width: 900px) {
   .menu-button {
     display: flex;
   }
@@ -2888,6 +2867,52 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
     padding: 13px 16px;
     font-size: 16px;
     border-radius: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --header-h: 64px;
+  }
+
+  .header-inner {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .shell {
+    padding: 0 18px;
+  }
+
+  .field-hint {
+    display: none;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-word {
+    font-size: 19px;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .header-tools {
+    gap: 6px;
+  }
+
+  .tool-btn {
+    padding: 7px 9px;
+    min-height: 36px;
+  }
+
+  .menu-button {
+    width: 38px;
+    height: 38px;
   }
 
   .home-hero {
@@ -3979,7 +4004,6 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
   /* Pure 2D translation parallax keeps text razor-sharp while imparting room depth */
   .act-inner {
     transform: translate3d(calc(var(--px, 0) * 18px), calc(var(--py, 0) * 10px), 0);
-    transform-style: preserve-3d;
   }
 
   /* Independent translate/scale/opacity staggered settle (never conflicts with holo-card transform!) */
@@ -3989,6 +4013,18 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
       translate 0.64s cubic-bezier(0.16, 1, 0.3, 1) var(--sd),
       scale 0.64s cubic-bezier(0.16, 1, 0.3, 1) var(--sd),
       opacity 0.44s linear var(--sd);
+  }
+
+  /* Preserve smooth holo-card tilt & hover transitions on staged cards (.hero-spotlight, .connect-card, .stage-arc-card) */
+  .stage .holo-card.st {
+    transition:
+      translate 0.64s cubic-bezier(0.16, 1, 0.3, 1) var(--sd),
+      scale 0.64s cubic-bezier(0.16, 1, 0.3, 1) var(--sd),
+      opacity 0.44s linear var(--sd),
+      border-color 0.28s ease,
+      box-shadow 0.32s ease,
+      background-color 0.28s ease,
+      transform 0.16s ease-out;
   }
 
   .act.is-current .st {
@@ -4133,6 +4169,40 @@ html.reveal-ready .holo-card[data-reveal-done="true"] {
 }
 
 /* ---------- Reduced Motion Accessibility ---------- */
+@media (max-width: 480px) {
+  .header-inner {
+    padding: 0 12px;
+    gap: 6px;
+  }
+
+  .brand-word {
+    font-size: 17.5px;
+  }
+
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+  }
+
+  .header-tools {
+    gap: 5px;
+  }
+
+  .tool-btn {
+    padding: 6px 8px;
+    min-height: 34px;
+  }
+
+  .nav-music-eq {
+    display: none;
+  }
+
+  .menu-button {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

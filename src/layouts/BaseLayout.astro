@@ -262,12 +262,12 @@ const ogImageURL = new URL(ogImage, siteOrigin).toString();
             (e) => {
               if (prefersReducedMotion()) return;
               const rect = card.getBoundingClientRect();
-              const x = e.clientX - rect.left;
-              const y = e.clientY - rect.top;
-              card.style.setProperty("--mx", `${x}px`);
-              card.style.setProperty("--my", `${y}px`);
-              const ry = ((x / rect.width) - 0.5) * 7;
-              const rx = (0.5 - (y / rect.height)) * 7;
+              const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+              const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+              card.style.setProperty("--mx", `${x.toFixed(1)}px`);
+              card.style.setProperty("--my", `${y.toFixed(1)}px`);
+              const ry = (x / Math.max(1, rect.width) - 0.5) * 6;
+              const rx = (0.5 - y / Math.max(1, rect.height)) * 6;
               card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
               card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
             },

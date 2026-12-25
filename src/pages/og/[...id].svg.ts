@@ -17,6 +17,9 @@ type OgCardData =
       categoryCount: number;
     }
   | {
+      kind: "lab";
+    }
+  | {
       kind: "post";
       post: PostMeta;
     };
@@ -322,6 +325,52 @@ function renderSiteCard(postCount: number, categoryCount: number): string {
   return renderCardShell(body, 0);
 }
 
+function renderLabCard(): string {
+  const pills = [
+    { value: "01", label: "回溯 & 排班", accent: "#38f6ff" },
+    { value: "02", label: "MySQL 内核", accent: "#a78bfa" },
+    { value: "03", label: "超新星核 3D", accent: "#f43f8e" },
+  ];
+
+  let pillX = 76;
+  const pillsSvg = pills
+    .map((p) => {
+      const text = `${p.value} ${p.label}`;
+      const width = Math.ceil(measureUnits(text) * 16.5) + 42;
+      const x = pillX;
+      pillX += width + 14;
+      return `<g>
+        <rect x="${x}" y="418" width="${width}" height="40" rx="20" fill="#0d1020" fill-opacity="0.86" stroke="${p.accent}" stroke-opacity="0.38" stroke-width="1.2"/>
+        <circle cx="${x + 18}" cy="438" r="3.5" fill="${p.accent}"/>
+        <text x="${x + 30}" y="444" font-family="${FONT_SANS}" font-size="16" font-weight="600" fill="#f3f6fc">${escapeXml(p.value)} <tspan font-weight="400" fill="#939db8">${escapeXml(p.label)}</tspan></text>
+      </g>`;
+    })
+    .join("");
+
+  const body = `
+    <g>
+      <circle cx="84" cy="92" r="4" fill="#38f6ff"/>
+      <text x="100" y="98" font-family="${FONT_MONO}" font-size="15" font-weight="500" letter-spacing="2" fill="#38f6ff">${escapeXml(SITE_HOST.toUpperCase())} · INTERACTIVE LAB</text>
+    </g>
+
+    <text x="76" y="210" font-family="${FONT_SANS}" font-size="66" font-weight="700" letter-spacing="-0.5" fill="#f3f6fc">硬核交互实验室</text>
+    <text x="76" y="274" font-family="${FONT_SANS}" font-size="25" font-weight="600" fill="url(#og-spectrum)">回溯剪枝 · 约束求解 · MySQL 内核 · 3D 粒子律动</text>
+    <text x="76" y="330" font-family="${FONT_SANS}" font-size="20" fill="#939db8">在浏览器内直接调试算法搜索树、存储引擎页分裂与 3D 粒子场</text>
+
+    ${pillsSvg}
+
+    <line x1="76" y1="504" x2="1124" y2="504" stroke="url(#og-divider)" stroke-width="1.2"/>
+    <g>
+      <circle cx="92" cy="546" r="16" fill="#0d1020" stroke="url(#og-spectrum)" stroke-width="1.5"/>
+      <text x="92" y="552" text-anchor="middle" font-family="${FONT_MONO}" font-size="15" font-weight="600" fill="#f3f6fc">${escapeXml(siteConfig.author.monogram)}</text>
+      <text x="120" y="552" font-family="${FONT_SANS}" font-size="18" font-weight="600" fill="#f3f6fc">${escapeXml(siteConfig.author.name)} <tspan font-weight="400" fill="#64748b">·</tspan> <tspan font-weight="400" fill="#939db8">${escapeXml(siteConfig.subtitle)}</tspan></text>
+    </g>
+    <text x="1124" y="552" text-anchor="end" font-family="${FONT_MONO}" font-size="18" font-weight="500" fill="#38f6ff">${escapeXml(SITE_HOST)}/lab/</text>
+  `;
+
+  return renderCardShell(body, hashSeed("animasomni-lab"));
+}
+
 function renderPostCard(post: PostMeta): string {
   const { title, published, category, tags, author } = post.entry.data;
   const safeCategory = category || "notes";
@@ -410,6 +459,14 @@ export async function getStaticPaths(): Promise<
         },
       },
     },
+    {
+      params: { id: "lab" },
+      props: {
+        card: {
+          kind: "lab",
+        },
+      },
+    },
     ...posts.map((post) => ({
       params: { id: `posts/${post.slug}` },
       props: {
@@ -426,7 +483,9 @@ export const GET: APIRoute<RouteProps> = ({ props }) => {
   const svg =
     props.card.kind === "site"
       ? renderSiteCard(props.card.postCount, props.card.categoryCount)
-      : renderPostCard(props.card.post);
+      : props.card.kind === "lab"
+        ? renderLabCard()
+        : renderPostCard(props.card.post);
 
   return new Response(svg, {
     headers: {

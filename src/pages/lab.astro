@@ -1,0 +1,222 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import "@styles/lab.css";
+import SolverLab from "@components/lab/SolverLab.astro";
+import MysqlLab from "@components/lab/MysqlLab.astro";
+import NovaLab from "@components/lab/NovaLab.astro";
+import { siteConfig } from "@config/site";
+import { buildLabJsonLd } from "@utils/seo";
+
+type LabId = "solver" | "mysql" | "nova";
+
+const tabs: ReadonlyArray<{ id: LabId; index: string; label: string }> = [
+  { id: "solver", index: "01", label: "运筹求解与剪枝" },
+  { id: "mysql", index: "02", label: "MySQL 临时表与 B+Tree" },
+  { id: "nova", index: "03", label: "超新星核粒子与律动" },
+];
+
+const jsonLd = buildLabJsonLd(Astro.site?.toString() ?? siteConfig.siteUrl);
+---
+
+<BaseLayout title="交互实验室" field="reading" ogImage="/og/lab.svg" jsonLd={jsonLd}
+  description="animasomni 硬核交互实验室：回溯剪枝与排班约束求解器、MySQL 临时表与 B+Tree 页分裂模拟、超新星核 3D 粒子与音频律动沙盒。">
+  <section id="lab-root" class="shell lab-shell" data-lab-root>
+    <div class="page-head">
+      <div class="kicker" data-scramble="03 · 交互实验室" data-reveal="wipe-right">03 · 交互实验室</div>
+      <h1 class="page-title" data-reveal="curtain" data-delay="90">硬核<em class="text-spectrum">实验室</em></h1>
+      <p class="page-sub" data-reveal="fade-up" data-delay="180">
+        把算法剪枝、约束调度、数据库内核与 3D 粒子物理搬进浏览器，拖滑块、点网格、直接看底层怎么运转。
+      </p>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="选择实验模块">
+      {
+        tabs.map((tab, idx) => (
+          <button id={`tab-${tab.id}`} type="button" role="tab" class="lab-tab" aria-controls={`panel-${tab.id}`}
+            aria-selected={idx === 0 ? "true" : "false"} tabindex={idx === 0 ? "0" : "-1"} data-lab-tab={tab.id}>
+            <span class="lab-tab-idx">{tab.index}</span>
+            <span class="lab-tab-sep" aria-hidden="true">·</span>
+            <span>{tab.label}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <section class="lab-panel" id="panel-solver" role="tabpanel" aria-labelledby="tab-solver" data-lab-panel="solver">
+      <SolverLab />
+    </section>
+
+    <section class="lab-panel" id="panel-mysql" role="tabpanel" aria-labelledby="tab-mysql" data-lab-panel="mysql" hidden>
+      <MysqlLab />
+    </section>
+
+    <section class="lab-panel" id="panel-nova" role="tabpanel" aria-labelledby="tab-nova" data-lab-panel="nova" hidden>
+      <NovaLab />
+    </section>
+  </section>
+
+  <script>
+    type LabId = "solver" | "mysql" | "nova";
+    type SolverMode = "pruning" | "schedule";
+    type DestroyFn = () => void;
+    interface HashTarget {
+      id: LabId;
+      solverMode?: SolverMode;
+    }
+
+    let activeId: LabId | null = null;
+    let activeDestroy: DestroyFn | null = null;
+    let pageAbort: AbortController | null = null;
+    let mountToken = 0;
+
+    function parseLabId(raw: string | undefined): LabId | null {
+      if (raw === "solver" || raw === "mysql" || raw === "nova") return raw;
+      return null;
+    }
+
+    function parseHash(hash: string): HashTarget | null {
+      const raw = hash.replace(/^#/, "").trim().toLowerCase();
+      if (raw === "" || raw === "solver") return { id: "solver", solverMode: "pruning" };
+      if (raw === "schedule" || raw === "solver-schedule") return { id: "solver", solverMode: "schedule" };
+      const id = parseLabId(raw);
+      return id ? { id } : null;
+    }
+
+    async function loadLabMount(id: LabId): Promise<(panel: HTMLElement) => DestroyFn> {
+      switch (id) {
+        case "solver":
+          return (await import("@/scripts/lab/solverLab")).mountSolverLab;
+        case "mysql":
+          return (await import("@/scripts/lab/mysqlLab")).mountMysqlLab;
+        case "nova":
+          return (await import("@/scripts/lab/novaLab")).mountNovaLab;
+      }
+    }
+
+    function teardownLab() {
+      mountToken++;
+      pageAbort?.abort();
+      pageAbort = null;
+      activeDestroy?.();
+      activeDestroy = null;
+      activeId = null;
+    }
+
+    function initLabShell() {
+      const root = document.getElementById("lab-root");
+      if (!root || root.dataset.labBound === "1") return;
+      root.dataset.labBound = "1";
+
+      teardownLab();
+      const abort = new AbortController();
+      pageAbort = abort;
+
+      const tabButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-lab-tab]"));
+      const panels = new Map<LabId, HTMLElement>();
+      root.querySelectorAll<HTMLElement>("[data-lab-panel]").forEach((el) => {
+        const id = parseLabId(el.dataset.labPanel);
+        if (id) panels.set(id, el);
+      });
+
+      const activate = async (id: LabId, syncHash: boolean, solverMode?: SolverMode) => {
+        const panel = panels.get(id);
+        if (!panel) return;
+
+        if (id === "solver" && solverMode) {
+          panel.dataset.requestedMode = solverMode;
+        }
+
+        if (id === activeId) {
+          if (id === "solver" && solverMode) {
+            panel.dispatchEvent(new CustomEvent("lab:solver-mode", { detail: solverMode }));
+          }
+          return;
+        }
+
+        if (id === "solver" && !solverMode) {
+          delete panel.dataset.requestedMode;
+        }
+
+        // Destroy the outgoing sandbox before revealing and mounting the next one
+        const token = ++mountToken;
+        activeDestroy?.();
+        activeDestroy = null;
+        activeId = id;
+
+        tabButtons.forEach((btn) => {
+          const selected = btn.dataset.labTab === id;
+          btn.setAttribute("aria-selected", String(selected));
+          btn.tabIndex = selected ? 0 : -1;
+        });
+
+        panels.forEach((el, panelId) => {
+          el.hidden = panelId !== id;
+        });
+
+        if (syncHash) {
+          const nextHash = id === "solver" && solverMode === "schedule" ? "#schedule" : `#${id}`;
+          history.replaceState(history.state, "", nextHash);
+        }
+
+        try {
+          const mount = await loadLabMount(id);
+          if (token !== mountToken || !panel.isConnected) return;
+          const destroy = mount(panel);
+          if (token !== mountToken || !panel.isConnected) {
+            destroy?.();
+            return;
+          }
+          activeDestroy = destroy;
+        } catch (err) {
+          if (token === mountToken) activeId = null;
+          console.error(`[lab] failed to mount "${id}"`, err);
+        }
+      };
+
+      tabButtons.forEach((btn, idx) => {
+        btn.addEventListener(
+          "click",
+          () => {
+            const id = parseLabId(btn.dataset.labTab);
+            if (id) void activate(id, true);
+          },
+          { signal: abort.signal }
+        );
+
+        btn.addEventListener(
+          "keydown",
+          (e) => {
+            let nextIdx = -1;
+            if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabButtons.length;
+            else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+            else if (e.key === "Home") nextIdx = 0;
+            else if (e.key === "End") nextIdx = tabButtons.length - 1;
+            if (nextIdx < 0) return;
+
+            e.preventDefault();
+            const target = tabButtons[nextIdx];
+            const id = parseLabId(target.dataset.labTab);
+            target.focus();
+            if (id) void activate(id, true);
+          },
+          { signal: abort.signal }
+        );
+      });
+
+      window.addEventListener(
+        "hashchange",
+        () => {
+          const next = parseHash(window.location.hash);
+          if (next) void activate(next.id, false, next.solverMode);
+        },
+        { signal: abort.signal }
+      );
+
+      const initial = parseHash(window.location.hash) ?? { id: "solver" as const, solverMode: "pruning" as const };
+      void activate(initial.id, false, initial.solverMode);
+    }
+
+    document.addEventListener("astro:before-swap", teardownLab);
+    document.addEventListener("astro:page-load", initLabShell);
+  </script>
+</BaseLayout>

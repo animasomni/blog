@@ -1,0 +1,122 @@
+---
+---
+
+<div class="lab-card" data-mysql-lab>
+  <div class="lab-head">
+    <div>
+      <h2>MySQL 内核交互实验室</h2>
+      <p>内部临时表内存退化模拟与 InnoDB Order-4 B+Tree 页分裂可视化</p>
+      <a class="lab-post-link" href="/posts/mysql-temp-table/">阅读原理解析：搞懂 MySQL 临时表 →</a>
+    </div>
+
+    <div class="lab-mode-switch" role="group" aria-label="切换 MySQL 实验模式">
+      <button type="button" class="lab-seg-btn" data-mode="temp-table" aria-pressed="true">内部临时表退化</button>
+      <button type="button" class="lab-seg-btn" data-mode="btree" aria-pressed="false">InnoDB B+Tree</button>
+    </div>
+  </div>
+
+  <div class="lab-kpis" role="group" aria-label="实时内核指标">
+    <div class="lab-kpi">
+      <span class="lab-kpi-label" data-kpi-label="0">有效内存上限</span>
+      <strong class="lab-kpi-val" data-kpi-val="0" data-tone="cyan">16 MB</strong>
+    </div>
+    <div class="lab-kpi">
+      <span class="lab-kpi-label" data-kpi-label="1">预计占用空间</span>
+      <strong class="lab-kpi-val" data-kpi-val="1" data-tone="cyan">9.8 MB</strong>
+    </div>
+    <div class="lab-kpi">
+      <span class="lab-kpi-label" data-kpi-label="2">存储介质</span>
+      <strong class="lab-kpi-val" data-kpi-val="2" data-tone="violet">Memory 内存</strong>
+    </div>
+    <div class="lab-kpi">
+      <span class="lab-kpi-label" data-kpi-label="3">预估耗时倍率</span>
+      <strong class="lab-kpi-val" data-kpi-val="3" data-tone="gold">1.0x 内存直出</strong>
+    </div>
+  </div>
+
+  <div class="lab-workspace">
+    <div class="lab-canvas-wrap">
+      <canvas class="lab-canvas" width="760" height="400" data-canvas role="img" aria-label="MySQL 内核可视化画布"></canvas>
+
+      <div class="lab-legend" data-legend="temp-table">
+        <span><i style="background:var(--cyan)"></i>内存行流 / 覆盖索引</span>
+        <span><i style="background:var(--gold)"></i>min(tmp, heap) 阈值</span>
+        <span><i style="background:var(--rose)"></i>InnoDB 磁盘退化 (ibtmp1)</span>
+      </div>
+
+      <div class="lab-legend" data-legend="btree" hidden>
+        <span><i style="background:var(--cyan)"></i>检索路径 / 叶页双向链表 (↔)</span>
+        <span><i style="background:var(--violet)"></i>页填充度</span>
+        <span><i style="background:var(--rose)"></i>刚发生页分裂</span>
+      </div>
+    </div>
+
+    <aside class="lab-sidebar">
+      <div class="lab-controls" data-controls="temp-table">
+        <div class="lab-control-row">
+          <span class="mono muted">SQL 场景预设</span>
+          <div class="lab-btn-row" role="group" aria-label="SQL 场景预设">
+            <button type="button" class="lab-chip-btn" data-preset="group-order" aria-pressed="true">GROUP BY + 不同 ORDER BY</button>
+            <button type="button" class="lab-chip-btn" data-preset="union" aria-pressed="false">UNION 去重查询</button>
+            <button type="button" class="lab-chip-btn" data-preset="blob" aria-pressed="false">包含 TEXT / BLOB 列</button>
+            <button type="button" class="lab-chip-btn" data-preset="covering" aria-pressed="false">覆盖索引 / UNION ALL</button>
+          </div>
+        </div>
+
+        <div class="lab-control-row">
+          <label for="mysql-tmp-size">tmp_table_size</label>
+          <output data-out="tmp">16 MB</output>
+          <input id="mysql-tmp-size" class="lab-range" type="range" min="4" max="64" step="2" value="16" data-param="tmp" />
+        </div>
+
+        <div class="lab-control-row">
+          <label for="mysql-heap-size">max_heap_table_size</label>
+          <output data-out="heap">16 MB</output>
+          <input id="mysql-heap-size" class="lab-range" type="range" min="4" max="64" step="2" value="16" data-param="heap" />
+        </div>
+
+        <div class="lab-control-row">
+          <label for="mysql-rows">估算中间结果行数</label>
+          <output data-out="rows">40k 行</output>
+          <input id="mysql-rows" class="lab-range" type="range" min="5" max="200" step="5" value="40" data-param="rows" />
+        </div>
+
+        <div class="lab-control-row">
+          <label for="mysql-width">平均行宽</label>
+          <output data-out="width">256 B</output>
+          <input id="mysql-width" class="lab-range" type="range" min="64" max="1024" step="32" value="256" data-param="width" />
+        </div>
+
+        <div class="lab-btn-row">
+          <button type="button" class="btn-plasma" data-action="replay">执行查询模拟</button>
+        </div>
+      </div>
+
+      <div class="lab-controls" data-controls="btree" hidden>
+        <div class="lab-control-row">
+          <label for="mysql-btree-key">手动键值 (1–999 · Order-4 每页最多 3 键)</label>
+          <div class="lab-btn-row">
+            <input id="mysql-btree-key" class="lab-input" type="number" min="1" max="999" step="1" placeholder="1–999" data-key-input />
+            <button type="button" class="btn-plasma" data-bt="insert">插入</button>
+            <button type="button" class="tool-btn" data-bt="search">查找键值</button>
+          </div>
+        </div>
+
+        <div class="lab-control-row">
+          <span class="mono muted">写入模式对比</span>
+          <div class="lab-btn-row">
+            <button type="button" class="tool-btn" data-bt="rand1">随机插入 (+1)</button>
+            <button type="button" class="tool-btn" data-bt="seq8">批量自增 (+8 顺序主键)</button>
+            <button type="button" class="tool-btn" data-bt="rand8">批量随机 (+8 模拟 UUID)</button>
+            <button type="button" class="btn-ghost" data-bt="reset">清空重置</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="lab-status-bar" role="status" aria-live="polite" data-status>
+    <strong data-status-main>SQL: SELECT dept, COUNT(*) c FROM emp GROUP BY dept ORDER BY c DESC · Extra: Using temporary; Using filesort</strong>
+    <span data-status-sub>当前位于内存上限内；若结果集放大，建议补齐联合索引或对齐排序列消除临时表。</span>
+  </div>
+</div>

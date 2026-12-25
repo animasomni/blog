@@ -146,7 +146,7 @@
 
 - **架构**：Astro 7（SSG）+ Vite 8 (Rolldown) + Tailwind CSS v4 + TypeScript 6；留言板与互动服务位于 `guestbook-server/`（零依赖 Node 24+ 与内置 `node:sqlite`）。
 - **零外部 CDN 与零膨胀**：禁止引入外部 CDN 脚本、样式或字体（如 `fonts.googleapis`、`cdn.jsdelivr`、`unpkg`）；默认不新增运行时 npm 依赖，图表与装饰优先使用构建期或主题自适应内联 SVG。
-- **客户端 JS 体积预算**：`dist/_astro/*.js` 总客户端 JS 体积必须 `< 80 KB`（由 `scripts/verify-dist.mjs` 强制校验）。新增交互脚本应按路由按需加载，保持精简。
+- **客户端 JS 体积预算**：核心博客 `dist/_astro/*.js` 总客户端 JS 体积必须 `< 80 KB`；`/lab/` 交互实验室按 Tab 动态 `import()` 懒加载且不得泄漏到非 `/lab/` 页面，总懒加载体积 `< 60 KB`（由 `scripts/verify-dist.mjs` 强制校验）。新增交互脚本应按路由按需加载，保持精简。
 - **品牌与路由约定**：全站统一使用 `animasomni` 与 `https://animasomni.cn`；保留 `/posts/<slug>/` 文章路径与 `trailingSlash: "always"`，新建文章使用 `npm run new-post <slug>`。
 - **验证命令**：
   - 前端与模板改动后执行 `npm run check && npm run build && npm run verify`。

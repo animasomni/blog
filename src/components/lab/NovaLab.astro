@@ -1,0 +1,122 @@
+---
+const shapes = [
+  { id: "icosa", label: "超新星二十面体", pressed: true },
+  { id: "torus", label: "星环环面", pressed: false },
+  { id: "helix", label: "双螺旋星链", pressed: false },
+  { id: "sphere", label: "斐波那契星团", pressed: false },
+  { id: "lorenz", label: "洛伦兹吸引子", pressed: false },
+] as const;
+
+const palettes = [
+  { id: "aurora", label: "星海极光", pressed: true },
+  { id: "solar", label: "太阳耀斑", pressed: false },
+  { id: "abyss", label: "深海脉冲", pressed: false },
+  { id: "matrix", label: "翠绿矩阵", pressed: false },
+] as const;
+---
+
+<div class="lab-card" data-nova-lab>
+  <header class="lab-head">
+    <div>
+      <h2>超新星 3D 粒子与音频律动台</h2>
+      <p>
+        五种 3D 几何体实时平滑变形，支持阻尼拖拽旋转、长按蓄力冲击波、Web Audio FFT 频谱驱动与高清壁纸导出。
+      </p>
+      <a class="lab-post-link" href="/">同源超新星粒子场 · 回到主页 ↗</a>
+    </div>
+
+    <div class="lab-mode-switch" role="group" aria-label="切换 3D 几何形态">
+      {
+        shapes.map((s) => (
+          <button type="button" class="lab-seg-btn" data-nova-shape={s.id} aria-pressed={s.pressed ? "true" : "false"}>
+            {s.label}
+          </button>
+        ))
+      }
+    </div>
+  </header>
+
+  <div class="lab-workspace">
+    <div class="lab-canvas-wrap" data-touch="none">
+      <canvas class="lab-canvas" width="800" height="480" data-touch="none" data-nova-canvas tabindex="0"
+        role="application" aria-roledescription="3D 粒子交互画布"
+        aria-label="超新星 3D 粒子交互画布：拖拽自由旋转，单击或长按释放冲击波，键盘方向键旋转、空格键释放脉冲"></canvas>
+      <div class="lab-legend">
+        <span><i style="background: var(--cyan);"></i>拖拽 3D 阻尼旋转</span>
+        <span><i style="background: var(--rose);"></i>单击 / 长按蓄力冲击波</span>
+        <span><i style="background: var(--gold);"></i>底部 24 段实时 FFT 频谱</span>
+      </div>
+    </div>
+
+    <aside class="lab-sidebar" aria-label="实时调参台与遥测指标">
+      <div class="lab-controls">
+        <div class="lab-control-row">
+          <label for="nova-density">粒子密度 <output class="mono" data-nova-val="density">560</output></label>
+          <input id="nova-density" class="lab-range" type="range" min="240" max="1000" step="20" value="560" data-nova-input="density" />
+        </div>
+
+        <div class="lab-control-row">
+          <label for="nova-speed">自转速度 <output class="mono" data-nova-val="speed">1.0x</output></label>
+          <input id="nova-speed" class="lab-range" type="range" min="0" max="2.5" step="0.1" value="1.0" data-nova-input="speed" />
+        </div>
+
+        <div class="lab-control-row">
+          <label for="nova-burst">脉冲爆发力 <output class="mono" data-nova-val="burst">1.0x</output></label>
+          <input id="nova-burst" class="lab-range" type="range" min="0.4" max="2.2" step="0.1" value="1.0" data-nova-input="burst" />
+        </div>
+
+        <div class="lab-control-row">
+          <span class="mono muted">配色方案</span>
+          <div class="lab-btn-row" role="group" aria-label="选择粒子配色方案">
+            {
+              palettes.map((p) => (
+                <button type="button" class="lab-chip-btn" data-nova-palette={p.id} aria-pressed={p.pressed ? "true" : "false"}>
+                  {p.label}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="lab-control-row">
+          <span class="mono muted">音频律动音源</span>
+          <div class="lab-btn-row" role="group" aria-label="选择音频律动来源">
+            <button type="button" class="lab-chip-btn" data-nova-audio-src="local" aria-pressed="true">本地曲目律动</button>
+            <button type="button" class="lab-chip-btn" data-nova-audio-src="synth" aria-pressed="false">星海合成节拍</button>
+          </div>
+          <div class="lab-btn-row">
+            <button type="button" class="tool-btn" data-nova-audio-toggle aria-pressed="false">音频律动</button>
+          </div>
+        </div>
+
+        <div class="lab-btn-row">
+          <button type="button" class="btn-plasma" data-nova-pulse>释放冲击波</button>
+          <button type="button" class="btn-ghost" data-nova-export>导出 PNG 壁纸</button>
+        </div>
+      </div>
+
+      <div class="lab-kpis" role="group" aria-label="实时遥测指标">
+        <div class="lab-kpi">
+          <span class="lab-kpi-label">实时帧率 (FPS)</span>
+          <strong class="lab-kpi-val" data-tone="cyan" data-nova-kpi="fps">60</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label">活跃粒子</span>
+          <strong class="lab-kpi-val" data-tone="violet" data-nova-kpi="particles">560</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label">当前形态</span>
+          <strong class="lab-kpi-val" data-tone="rose" data-nova-kpi="shape">二十面体</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label">音频能量 (%)</span>
+          <strong class="lab-kpi-val" data-tone="gold" data-nova-kpi="audio">0%</strong>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="lab-status-bar" data-nova-status role="status" aria-live="polite">
+    拖拽画布 3D 旋转 · 单击或长按画布蓄力释放冲击波 · 点击「音频律动」驱动实时 FFT 频谱
+  </div>
+</div>

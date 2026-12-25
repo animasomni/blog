@@ -82,9 +82,10 @@ export const siteConfig = {
   nav: [
     { index: "01", label: "首页", href: "/" },
     { index: "02", label: "文章", href: "/archive/" },
-    { index: "03", label: "友链", href: "/links/" },
-    { index: "04", label: "关于", href: "/about/" },
-    { index: "05", label: "留言", href: "/about/#guestbook" },
+    { index: "03", label: "实验室", href: "/lab/" },
+    { index: "04", label: "友链", href: "/links/" },
+    { index: "05", label: "关于", href: "/about/" },
+    { index: "06", label: "留言", href: "/about/#guestbook" },
   ] satisfies NavItem[],
   hero: {
     line1: "代码落于毫秒，",

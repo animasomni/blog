@@ -9,6 +9,7 @@ assert.ok(existsSync(distDir), "dist/ directory must exist. Run `npm run build` 
 const requiredFiles = [
   "index.html",
   "archive/index.html",
+  "lab/index.html",
   "links/index.html",
   "about/index.html",
   "404.html",
@@ -23,6 +24,7 @@ const requiredFiles = [
   "search-index.json",
   "robots.txt",
   "og/site.svg",
+  "og/lab.svg",
   "og/posts/subagent-collaboration.svg",
   "og/posts/agent-llm-skill-mcp.svg",
   "og/posts/timefold-solver.svg",
@@ -49,12 +51,24 @@ assert.ok(
 );
 
 // Verify unified animasomni branding with zero leftover old names across key HTML pages
-for (const rel of ["index.html", "archive/index.html", "links/index.html", "about/index.html"]) {
+for (const rel of ["index.html", "archive/index.html", "lab/index.html", "links/index.html", "about/index.html"]) {
   const html = readFileSync(join(distDir, rel), "utf8");
   assert.ok(!/dreamscape/i.test(html), `Leftover old brand 'dreamscape' found in dist/${rel}`);
   assert.ok(!/ning348/i.test(html), `Leftover old domain 'ning348' found in dist/${rel}`);
   assert.ok(!/>\s*Ning\s*</.test(html), `Leftover old author 'Ning' found in dist/${rel}`);
 }
+
+const labHtml = readFileSync(join(distDir, "lab/index.html"), "utf8");
+assert.ok(labHtml.includes('id="panel-solver"') && labHtml.includes('id="panel-mysql"') && labHtml.includes('id="panel-nova"'), "Lab panels missing on /lab/");
+assert.ok(labHtml.includes("/og/lab.svg"), "Lab OG image missing on /lab/");
+assert.ok(labHtml.includes("CollectionPage"), "Lab CollectionPage JSON-LD missing on /lab/");
+assert.ok(
+  !/<(?:script|link)[^>]+(?:fonts\.googleapis|cdn\.jsdelivr|unpkg\.com)/i.test(labHtml),
+  "Unexpected external CDN asset found in lab/index.html"
+);
+
+const labOgSvg = readFileSync(join(distDir, "og/lab.svg"), "utf8");
+assert.ok(labOgSvg.includes("<svg ") && labOgSvg.includes("animasomni"), "Invalid lab OG SVG");
 
 const linksHtml = readFileSync(join(distDir, "links/index.html"), "utf8");
 assert.ok(linksHtml.includes("https://github.com/animasomni"), "GitHub link missing on /links/");
@@ -122,16 +136,39 @@ assert.ok(rssXml.includes("<rss"), "rss.xml is not valid RSS");
 assert.ok(rssXml.includes("Timefold Solver"), "rss.xml missing migrated article");
 
 const astroAssetsDir = join(distDir, "_astro");
-const totalJsBytes = readdirSync(astroAssetsDir)
-  .filter((f) => f.endsWith(".js"))
+const jsFiles = readdirSync(astroAssetsDir).filter((f) => f.endsWith(".js"));
+const isLabChunk = (f) => /^(?:lab\.astro|solverLab|mysqlLab|novaLab)/.test(f);
+
+const coreJsBytes = jsFiles
+  .filter((f) => !isLabChunk(f))
   .reduce((sum, f) => sum + statSync(join(astroAssetsDir, f)).size, 0);
+const labJsFiles = jsFiles.filter(isLabChunk);
+const labJsBytes = labJsFiles.reduce((sum, f) => sum + statSync(join(astroAssetsDir, f)).size, 0);
+
 assert.ok(
-  totalJsBytes < 80 * 1024,
-  `Client JS bundle too large: ${(totalJsBytes / 1024).toFixed(1)} KB`
+  coreJsBytes < 80 * 1024,
+  `Core blog client JS bundle too large: ${(coreJsBytes / 1024).toFixed(1)} KB`
 );
+assert.ok(labJsFiles.length >= 4, "Expected route-scoped lazy chunks for /lab/ and all 3 sandboxes");
+assert.ok(
+  labJsBytes < 60 * 1024,
+  `Lab lazy JS bundle too large: ${(labJsBytes / 1024).toFixed(1)} KB`
+);
+for (const f of labJsFiles) {
+  const size = statSync(join(astroAssetsDir, f)).size;
+  assert.ok(size < 22 * 1024, `Individual lab chunk too large (${f}): ${(size / 1024).toFixed(1)} KB`);
+}
+
+// Guarantee zero lab chunks leak onto non-lab blog pages
+for (const rel of ["index.html", "archive/index.html", "links/index.html", "about/index.html", "posts/timefold-solver/index.html"]) {
+  const html = readFileSync(join(distDir, rel), "utf8");
+  for (const lf of labJsFiles) {
+    assert.ok(!html.includes(lf), `Lab chunk ${lf} must not be loaded by dist/${rel}`);
+  }
+}
 
 console.log(
-  `✓ Verified ${requiredFiles.length} routes/artifacts, unified animasomni brand, GitHub links, mobile markup, zero external CDN, total client JS = ${(
-    totalJsBytes / 1024
-  ).toFixed(1)} KB`
+  `✓ Verified ${requiredFiles.length} routes/artifacts, unified animasomni brand, GitHub links, mobile markup, zero external CDN, core JS = ${(
+    coreJsBytes / 1024
+  ).toFixed(1)} KB, lab lazy JS = ${(labJsBytes / 1024).toFixed(1)} KB (${labJsFiles.length} chunks)`
 );

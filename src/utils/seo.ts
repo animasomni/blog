@@ -159,6 +159,61 @@ export function buildArticleJsonLd(
   };
 }
 
+export function buildLabJsonLd(siteUrl: string): JsonLdNode {
+  const homeUrl = absUrl("/", siteUrl);
+  const labUrl = absUrl("/lab/", siteUrl);
+  const ogImageUrl = absUrl("/og/lab.svg", siteUrl);
+  const author = buildAuthorNode(siteUrl);
+
+  const collectionPage: JsonLdNode = {
+    "@type": "CollectionPage",
+    "@id": `${labUrl}#page`,
+    url: labUrl,
+    name: `交互实验室 · ${siteConfig.title}`,
+    description:
+      "animasomni 硬核交互实验室：回溯剪枝与排班约束求解器、MySQL 临时表与 B+Tree 页分裂模拟、超新星核 3D 粒子与音频律动沙盒。",
+    inLanguage: siteConfig.lang,
+    image: {
+      "@type": "ImageObject",
+      url: ogImageUrl,
+      width: 1200,
+      height: 630,
+    },
+    author: { "@id": author["@id"] },
+    publisher: { "@id": author["@id"] },
+    isPartOf: {
+      "@type": "WebSite",
+      "@id": `${homeUrl}#website`,
+      name: siteConfig.title,
+      url: homeUrl,
+    },
+  };
+
+  const breadcrumbList: JsonLdNode = {
+    "@type": "BreadcrumbList",
+    "@id": `${labUrl}#breadcrumb`,
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "首页",
+        item: homeUrl,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "交互实验室",
+        item: labUrl,
+      },
+    ],
+  };
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [collectionPage, breadcrumbList, author],
+  };
+}
+
 export function serializeJsonLd(data: unknown): string {
   const json = JSON.stringify(data === undefined ? null : data);
   return json.replace(

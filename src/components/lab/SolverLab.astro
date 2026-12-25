@@ -1,0 +1,151 @@
+---
+export interface Props {
+  initialMode?: "pruning" | "schedule";
+}
+
+const { initialMode = "pruning" } = Astro.props;
+const isPruning = initialMode === "pruning";
+---
+
+<div class="lab-card" data-solver-lab data-initial-mode={initialMode}>
+  <div class="lab-head">
+    <div>
+      <div class="mono muted">01 · SOLVER &amp; PRUNING LAB</div>
+      <h2>回溯剪枝与 Timefold 排班求解沙盒</h2>
+      <p class="muted">
+        在 N 皇后搜索树上直观量化剪枝压缩率，并在 5×7 班表上实时体验 Hard / Medium / Soft 约束局部搜索与分数类型性能差异。
+      </p>
+      <div class="lab-btn-row">
+        <a class="lab-post-link" href="/posts/back-pruning/">↗ 回溯剪枝与求解器选型指南</a>
+        <a class="lab-post-link" href="/posts/timefold-solver/">↗ Timefold 排班实战与性能避坑</a>
+      </div>
+    </div>
+
+    <div class="lab-mode-switch" role="group" aria-label="切换求解器实验模式">
+      <button type="button" class="lab-seg-btn" data-sl-mode="pruning" aria-pressed={isPruning ? "true" : "false"}>
+        回溯剪枝对比
+      </button>
+      <button type="button" class="lab-seg-btn" data-sl-mode="schedule" aria-pressed={isPruning ? "false" : "true"}>
+        Timefold 排班
+      </button>
+    </div>
+  </div>
+
+  <div class="lab-workspace">
+    <div class="lab-canvas-wrap">
+      <canvas class="lab-canvas" data-sl-canvas width="640" height="460" role="img" aria-label="算法求解与排班约束可视化画布"></canvas>
+      <div class="lab-legend">
+        <span data-sl-leg="pruning" hidden={!isPruning}><i class="sl-dot" style="background:var(--cyan)"></i>合法落子 / 精确解</span>
+        <span data-sl-leg="pruning" hidden={!isPruning}><i class="sl-dot" style="background:var(--rose)"></i>冲突攻击线</span>
+        <span data-sl-leg="pruning" hidden={!isPruning}><i class="sl-dot" style="background:var(--violet)"></i>剪枝跳过 / MRV</span>
+        <span data-sl-leg="schedule" hidden={isPruning}><i class="sl-dot" style="background:var(--cyan)"></i>早班</span>
+        <span data-sl-leg="schedule" hidden={isPruning}><i class="sl-dot" style="background:var(--violet)"></i>中班</span>
+        <span data-sl-leg="schedule" hidden={isPruning}><i class="sl-dot" style="background:var(--gold)"></i>夜班 / ★偏好</span>
+        <span data-sl-leg="schedule" hidden={isPruning}><i class="sl-dot" style="background:var(--rose)"></i>硬约束违约</span>
+        <span class="muted" data-sl-leg="schedule" hidden={isPruning}>点击格子切班次/禁排 · 右键直切禁排</span>
+      </div>
+    </div>
+
+    <aside class="lab-sidebar">
+      <!-- Mode 1: Backtracking & Pruning Controls -->
+      <div class="lab-controls" data-sl-panel="pruning" hidden={!isPruning}>
+        <div class="lab-control-row">
+          <label for="sl-n-range">棋盘规模 N</label>
+          <span class="mono" data-sl-n-val>8 × 8</span>
+        </div>
+        <input id="sl-n-range" class="lab-range" type="range" min="6" max="10" step="1" value="8" data-sl-n />
+
+        <div class="lab-control-row">
+          <span>求解策略</span>
+        </div>
+        <div class="lab-btn-row" role="group" aria-label="回溯求解策略">
+          <button type="button" class="lab-chip-btn" data-sl-strat="brute" aria-pressed="false">暴力回溯 (无剪枝)</button>
+          <button type="button" class="lab-chip-btn" data-sl-strat="feasible" aria-pressed="true">可行性剪枝</button>
+          <button type="button" class="lab-chip-btn" data-sl-strat="mrv" aria-pressed="false">可行性 + 顺序启发式 (MRV)</button>
+        </div>
+
+        <div class="lab-control-row">
+          <label for="sl-speed-range">演示速度</label>
+          <span class="mono" data-sl-speed-val>中速</span>
+        </div>
+        <input id="sl-speed-range" class="lab-range" type="range" min="1" max="100" step="1" value="55" data-sl-speed />
+
+        <div class="lab-btn-row">
+          <button type="button" class="btn-plasma" data-sl-play>开始</button>
+          <button type="button" class="tool-btn" data-sl-step>单步</button>
+          <button type="button" class="tool-btn" data-sl-reset>重置</button>
+          <button type="button" class="btn-ghost" data-sl-bench>对比跑分</button>
+        </div>
+      </div>
+
+      <!-- Mode 2: Timefold Schedule Local Search Controls -->
+      <div class="lab-controls" data-sl-panel="schedule" hidden={isPruning}>
+        <div class="lab-control-row">
+          <span>求解阶段 / 算法</span>
+        </div>
+        <div class="lab-btn-row" role="group" aria-label="排班求解算法">
+          <button type="button" class="lab-chip-btn" data-sl-algo="construction" aria-pressed="false">贪心构造 (Construction)</button>
+          <button type="button" class="lab-chip-btn" data-sl-algo="localsearch" aria-pressed="true">模拟退火 / 局部搜索</button>
+        </div>
+
+        <div class="lab-control-row">
+          <span>分数类型性能对比</span>
+        </div>
+        <div class="lab-btn-row" role="group" aria-label="分数类型对比">
+          <button type="button" class="lab-chip-btn" data-sl-scoretype="long" aria-pressed="true">HardSoftLongScore (long 整数放大)</button>
+          <button type="button" class="lab-chip-btn" data-sl-scoretype="bigdecimal" aria-pressed="false">BigDecimalScore (模拟 GC 停顿)</button>
+        </div>
+
+        <div class="lab-btn-row">
+          <button type="button" class="btn-plasma" data-sl-splay>开始求解</button>
+          <button type="button" class="btn-ghost" data-sl-puzzle>生成难题</button>
+          <button type="button" class="tool-btn" data-sl-sreset>重置</button>
+        </div>
+      </div>
+
+      <!-- Live Telemetry KPIs -->
+      <div class="lab-kpis">
+        <div class="lab-kpi">
+          <span class="lab-kpi-label" data-sl-klabel="0">已探索节点</span>
+          <strong class="lab-kpi-val" data-sl-kval="0" data-tone="cyan">0</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label" data-sl-klabel="1">剪枝跳过</span>
+          <strong class="lab-kpi-val" data-sl-kval="1" data-tone="violet">0</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label" data-sl-klabel="2">回溯次数</span>
+          <strong class="lab-kpi-val" data-sl-kval="2" data-tone="rose">0</strong>
+        </div>
+        <div class="lab-kpi">
+          <span class="lab-kpi-label" data-sl-klabel="3">剪枝压缩率</span>
+          <strong class="lab-kpi-val" data-sl-kval="3" data-tone="gold">0.0%</strong>
+        </div>
+      </div>
+
+      <div class="lab-status-bar" data-sl-status role="status" aria-live="polite">
+        就绪 · 选择策略后点击「开始」「单步」或「对比跑分」观察回溯剪枝过程
+      </div>
+    </aside>
+  </div>
+</div>
+
+<style>
+  [data-sl-panel][hidden],
+  [data-sl-leg][hidden] {
+    display: none !important;
+  }
+
+  .sl-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  [data-sl-canvas] {
+    touch-action: manipulation;
+  }
+</style>
