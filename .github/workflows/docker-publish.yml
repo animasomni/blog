@@ -1,0 +1,94 @@
+name: Build and Publish Docker Images to GHCR
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  OWNER_REPO: ${{ github.repository }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24 for guestbook backend self-test
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run guestbook backend integration tests
+        run: node guestbook-server/test-server.mjs
+
+      - name: Set up QEMU (multi-arch arm64/amd64)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute lowercase GHCR image names
+        id: names
+        run: |
+          LOWER_REPO=$(echo "${OWNER_REPO}" | tr '[:upper:]' '[:lower:]')
+          echo "blog=${REGISTRY}/${LOWER_REPO}" >> "$GITHUB_OUTPUT"
+          echo "guestbook=${REGISTRY}/${LOWER_REPO}-guestbook" >> "$GITHUB_OUTPUT"
+
+      - name: Extract metadata (blog)
+        id: meta_blog
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.names.outputs.blog }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+
+      - name: Build and push blog image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta_blog.outputs.tags }}
+          labels: ${{ steps.meta_blog.outputs.labels }}
+          cache-from: type=gha,scope=blog
+          cache-to: type=gha,mode=max,scope=blog
+
+      - name: Extract metadata (guestbook)
+        id: meta_guestbook
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.names.outputs.guestbook }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+
+      - name: Build and push guestbook image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./guestbook-server
+          file: ./guestbook-server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta_guestbook.outputs.tags }}
+          labels: ${{ steps.meta_guestbook.outputs.labels }}
+          cache-from: type=gha,scope=guestbook
+          cache-to: type=gha,mode=max,scope=guestbook

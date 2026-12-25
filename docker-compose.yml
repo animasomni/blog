@@ -1,0 +1,32 @@
+services:
+  blog:
+    image: ghcr.io/animasomni/blog:latest
+    container_name: animasomni-blog
+    restart: unless-stopped
+    ports:
+      # 默认映射宿主机 8080 端口（如需直接占 80 端口，可运行 BLOG_PORT=80 docker compose up -d）
+      - "${BLOG_PORT:-8080}:80"
+    depends_on:
+      guestbook:
+        condition: service_healthy
+    mem_limit: 64m
+    cpus: 0.5
+
+  guestbook:
+    image: ghcr.io/animasomni/blog-guestbook:latest
+    container_name: animasomni-guestbook
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      DB_PATH: "/data/guestbook.db"
+      # 同域经由 blog 容器反代，无需跨域；如需外部站点直连可改写为指定域名
+      CORS_ORIGINS: "${CORS_ORIGINS:-*}"
+      # 管理删帖口令（留空则关闭删除接口；生产建议填入一串随机字符）
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+      # 单 IP 每 10 分钟最多发布 5 条留言
+      RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-5}"
+      RATE_LIMIT_WINDOW_MS: "${RATE_LIMIT_WINDOW_MS:-600000}"
+    volumes:
+      - ./data:/data
+    mem_limit: 128m
+    cpus: 0.5

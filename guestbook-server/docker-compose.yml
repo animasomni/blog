@@ -1,6 +1,8 @@
 services:
   guestbook:
-    build: .
+    image: ghcr.io/animasomni/blog-guestbook:latest
+    # 如需本地源码构建，注释掉上面 image 并取消注释下面 build: .
+    # build: .
     container_name: animasomni-guestbook
     restart: unless-stopped
     ports:

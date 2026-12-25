@@ -12,6 +12,8 @@ const requiredFiles = [
   "links/index.html",
   "about/index.html",
   "404.html",
+  "posts/subagent-collaboration/index.html",
+  "posts/agent-llm-skill-mcp/index.html",
   "posts/timefold-solver/index.html",
   "posts/back-pruning/index.html",
   "posts/mysql-temp-table/index.html",
@@ -69,8 +71,10 @@ assert.ok(postHtml.includes('id="toc-mobile"'), "Mobile collapsible TOC missing"
 assert.ok(postHtml.includes("animasomni"), "Author animasomni missing on post page");
 
 const searchIndex = JSON.parse(readFileSync(join(distDir, "search-index.json"), "utf8"));
-assert.equal(searchIndex.length, 4, "Expected 4 posts in search-index.json");
+assert.equal(searchIndex.length, 6, "Expected 6 posts in search-index.json");
 const expectedSlugs = [
+  "subagent-collaboration",
+  "agent-llm-skill-mcp",
   "timefold-solver",
   "back-pruning",
   "mysql-temp-table",

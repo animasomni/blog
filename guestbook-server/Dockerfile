@@ -1,5 +1,8 @@
 FROM node:24-alpine
 
+LABEL org.opencontainers.image.source="https://github.com/animasomni/blog" \
+      org.opencontainers.image.description="Zero-dependency SQLite guestbook persistence API for animasomni blog"
+
 WORKDIR /app
 COPY server.mjs ./
 

@@ -1,15 +1,14 @@
 # animasomni 星海留言板 · 轻量 Docker 持久化服务
 
-零外部依赖（基于 Node 24 内置 `node:sqlite` + `node:http`），无需 `npm install`，单容器常驻内存约 30 MB，适合直接部署在国内服务器。
+零外部依赖（基于 Node 24 内置 `node:sqlite` + `node:http`），单容器常驻内存约 30 MB，已通过 GitHub Actions 自动构建并发布至 `ghcr.io/animasomni/blog-guestbook:latest`（支持 `linux/amd64` 与 `linux/arm64`）。
 
-## 1. 服务器一键启动
+## 1. 服务器一键启动（拉取 GHCR 预构建镜像）
 
-把本目录 `guestbook-server/` 传到国内服务器后执行：
+编辑 [docker-compose.yml](./docker-compose.yml) 填入 `ADMIN_TOKEN` 与 `CORS_ORIGINS`（博客域名）后执行：
 
 ```bash
 cd guestbook-server
-# 建议先编辑 docker-compose.yml，填入 ADMIN_TOKEN 和你的博客域名 CORS_ORIGINS
-docker compose up -d --build
+docker compose up -d
 ```
 
 验证服务状态：
@@ -18,7 +17,9 @@ docker compose up -d --build
 curl http://127.0.0.1:8787/health
 ```
 
-数据持久化保存在 `./data/guestbook.db`（WAL 模式），容器重建或升级不会丢数据。
+数据持久化保存在 `./data/guestbook.db`（SQLite WAL 模式），容器重建或升级不会丢数据。
+
+> 如果需要连博客前端一起一键部署，请直接使用仓库根目录的 [docker-compose.yml](../docker-compose.yml)。
 
 ## 2. Nginx 反代（配置 HTTPS）
 
