@@ -1,5 +1,3 @@
-# animasomni
-
 基于 **Astro 7 + Vite 8 (Rolldown) + Tailwind CSS v4 + TypeScript 6** 构建的极速个人博客，保留原有 `/posts/<slug>/` 文章路径，兼顾桌面端 3D 空间交互与移动端流畅阅读体验；已配置 GitHub Actions 自动打包多架构 Docker 镜像到 **GitHub Container Registry (GHCR)**，服务器一条命令开箱即用。
 
 ## 特性
