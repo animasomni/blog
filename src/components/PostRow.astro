@@ -5,9 +5,11 @@ interface Props {
   post: PostMeta;
   index: number;
   reveal?: boolean;
+  headingTag?: "h2" | "h3";
 }
 
-const { post, index, reveal = true } = Astro.props;
+const { post, index, reveal = true, headingTag = "h3" } = Astro.props;
+const Heading = headingTag;
 const num = String(index + 1).padStart(2, "0");
 const { title, published, category, tags } = post.entry.data;
 ---
@@ -27,7 +29,7 @@ const { title, published, category, tags } = post.entry.data;
   </div>
 
   <div class="post-main">
-    <h3>{title}</h3>
+    <Heading class="post-title">{title}</Heading>
     <div class="post-meta-row">
       <span class="post-cat">{category}</span>
       <span>{post.readingMinutes} 分钟</span>

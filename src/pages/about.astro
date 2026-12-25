@@ -2,12 +2,14 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import GuestbookBoard from "@components/GuestbookBoard.astro";
 import { siteConfig } from "@config/site";
+import { buildPersonJsonLd } from "@utils/seo";
 import { getPublishedPosts, getCategoryCounts, getTagCounts } from "@utils/posts";
 
 const posts = await getPublishedPosts();
 const categories = getCategoryCounts(posts);
 const tags = getTagCounts(posts);
 const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
+const jsonLd = buildPersonJsonLd(Astro.site?.toString() ?? siteConfig.siteUrl);
 
 function splitBold(text: string): Array<{ text: string; bold: boolean }> {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part) => {
@@ -23,6 +25,7 @@ function splitBold(text: string): Array<{ text: string; bold: boolean }> {
   title="关于"
   description={`关于 ${siteConfig.author.name} 与本站架构。`}
   field="nova"
+  jsonLd={jsonLd}
 >
   <section class="shell" style="padding-bottom: 72px;">
     <div class="page-head">
@@ -38,9 +41,9 @@ function splitBold(text: string): Array<{ text: string; bold: boolean }> {
           <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
             <defs>
               <linearGradient id="crest-ring" x1="8" y1="52" x2="56" y2="12" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38f6ff" />
-                <stop offset="50%" stop-color="#a78bfa" />
-                <stop offset="100%" stop-color="#f43f8e" />
+                <stop offset="0%" stop-color="var(--cyan)" />
+                <stop offset="50%" stop-color="var(--violet)" />
+                <stop offset="100%" stop-color="var(--rose)" />
               </linearGradient>
             </defs>
             <ellipse
@@ -58,7 +61,7 @@ function splitBold(text: string): Array<{ text: string; bold: boolean }> {
             />
             <path
               d="M42 20L44.1 25.9L50 28L44.1 30.1L42 36L39.9 30.1L34 28L39.9 25.9L42 20Z"
-              fill="#38f6ff"
+              fill="var(--cyan)"
             />
           </svg>
         </div>
@@ -97,7 +100,7 @@ function splitBold(text: string): Array<{ text: string; bold: boolean }> {
           </a>
           <a class="tool-btn" href="#guestbook">留言板 ↓</a>
           <a class="tool-btn" href="/links/">友链 →</a>
-          <a class="tool-btn" href="/rss.xml">RSS</a>
+          <a class="tool-btn" href="/rss.xml" data-astro-reload data-astro-prefetch="false">RSS</a>
         </div>
       </aside>
 

@@ -15,7 +15,7 @@ const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       <details class="toc-mobile" id="toc-mobile">
         <summary>
           <span>文章目录 ({items.length})</span>
-          <span>▾</span>
+          <span aria-hidden="true">▾</span>
         </summary>
         <div class="toc-mobile-body">
           <ul class="toc-list">
@@ -40,48 +40,73 @@ const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       </aside>
 
       <script>
+        let tocObserver: IntersectionObserver | null = null;
+        let swapBound = false;
+
+        function safeDecodeHash(href: string | null): string {
+          const raw = href?.slice(1) || "";
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        }
+
+        function teardownToc() {
+          tocObserver?.disconnect();
+          tocObserver = null;
+        }
+
         function initToc() {
+          teardownToc();
+
+          if (!swapBound) {
+            swapBound = true;
+            document.addEventListener("astro:before-swap", teardownToc);
+          }
+
           const links = Array.from(
             document.querySelectorAll<HTMLAnchorElement>("#toc-desktop-list a")
           );
-          if (!links.length) return;
+          if (links.length) {
+            const headings = links
+              .map((a) => document.getElementById(safeDecodeHash(a.getAttribute("href"))))
+              .filter((el): el is HTMLElement => Boolean(el));
 
-          const headings = links
-            .map((a) => {
-              const id = decodeURIComponent(a.getAttribute("href")?.slice(1) || "");
-              return document.getElementById(id);
-            })
-            .filter((el): el is HTMLElement => Boolean(el));
+            if (headings.length) {
+              const setActive = (id: string) => {
+                links.forEach((link) => {
+                  const active = safeDecodeHash(link.getAttribute("href")) === id;
+                  link.classList.toggle("active", active);
+                  if (active) link.setAttribute("aria-current", "location");
+                  else link.removeAttribute("aria-current");
+                });
+              };
 
-          if (!headings.length) return;
+              tocObserver = new IntersectionObserver(
+                (entries) => {
+                  const visible = entries.filter((e) => e.isIntersecting);
+                  if (visible.length) {
+                    setActive(visible[0].target.id);
+                  }
+                },
+                { rootMargin: "-96px 0px -68% 0px", threshold: 0 }
+              );
 
-          const setActive = (id: string) => {
-            links.forEach((link) => {
-              const target = decodeURIComponent(link.getAttribute("href")?.slice(1) || "");
-              link.classList.toggle("active", target === id);
-            });
-          };
+              headings.forEach((h) => tocObserver?.observe(h));
+              setActive(headings[0].id);
+            }
+          }
 
-          const observer = new IntersectionObserver(
-            (entries) => {
-              const visible = entries.filter((e) => e.isIntersecting);
-              if (visible.length) {
-                setActive(visible[0].target.id);
-              }
-            },
-            { rootMargin: "-96px 0px -68% 0px", threshold: 0 }
-          );
-
-          headings.forEach((h) => observer.observe(h));
-          setActive(headings[0].id);
-
-          // Auto-close mobile TOC after tapping a heading
           const mobileToc = document.getElementById("toc-mobile") as HTMLDetailsElement | null;
-          mobileToc?.querySelectorAll("a").forEach((a) => {
-            a.addEventListener("click", () => {
-              mobileToc.open = false;
+          if (mobileToc && !mobileToc.dataset.bound) {
+            mobileToc.dataset.bound = "1";
+            mobileToc.querySelectorAll("a").forEach((a) => {
+              a.addEventListener("click", () => {
+                mobileToc.open = false;
+              });
             });
-          });
+          }
         }
 
         document.addEventListener("astro:page-load", initToc);

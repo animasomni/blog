@@ -2,8 +2,10 @@
 import { render } from "astro:content";
 import BaseLayout from "@layouts/BaseLayout.astro";
 import TableOfContents from "@components/TableOfContents.astro";
+import PostEngagement from "@components/PostEngagement.astro";
 import PostRow from "@components/PostRow.astro";
 import { siteConfig } from "@config/site";
+import { buildArticleJsonLd } from "@utils/seo";
 import {
   formatDateISO,
   getPublishedPosts,
@@ -39,6 +41,9 @@ const { title, published, updated, category, tags, author, licenseName, licenseU
 const postAuthor = author || siteConfig.author.name;
 const postLicenseName = licenseName || siteConfig.license.name;
 const postLicenseUrl = licenseUrl || siteConfig.license.url;
+const siteUrl = Astro.site?.toString() ?? siteConfig.siteUrl;
+const ogImage = `/og/posts/${post.slug}.svg`;
+const jsonLd = buildArticleJsonLd(post, siteUrl, ogImage);
 ---
 
 <BaseLayout
@@ -46,7 +51,10 @@ const postLicenseUrl = licenseUrl || siteConfig.license.url;
   description={post.excerpt}
   field="reading"
   ogType="article"
+  ogImage={ogImage}
   publishedTime={published.toISOString()}
+  modifiedTime={(updated ?? published).toISOString()}
+  jsonLd={jsonLd}
 >
   <article class="shell">
     <header class="article-header">
@@ -73,14 +81,16 @@ const postLicenseUrl = licenseUrl || siteConfig.license.url;
     </header>
 
     <div class="article-layout">
+      <TableOfContents headings={headings} />
+
       <div class="article-body">
         <Content />
       </div>
-
-      <TableOfContents headings={headings} />
     </div>
 
     <footer class="article-end">
+      <PostEngagement slug={post.slug} title={title} />
+
       {
         tags.length > 0 && (
           <div class="tag-cloud" aria-label="文章标签">
@@ -136,9 +146,7 @@ const postLicenseUrl = licenseUrl || siteConfig.license.url;
       {
         relatedPosts.length > 0 && (
           <section style="margin-top: 56px;">
-            <div class="kicker" style="margin-bottom: 16px;">
-              相关推荐
-            </div>
+            <h2 class="kicker" style="margin-bottom: 16px;">相关推荐</h2>
             <div class="post-stack">
               {relatedPosts.map((rel, idx) => (
                 <PostRow post={rel} index={idx} />
@@ -149,4 +157,10 @@ const postLicenseUrl = licenseUrl || siteConfig.license.url;
       }
     </footer>
   </article>
+
+  <script>
+    import { initArticleEnhance } from "@/scripts/articleEnhance";
+
+    document.addEventListener("astro:page-load", initArticleEnhance);
+  </script>
 </BaseLayout>

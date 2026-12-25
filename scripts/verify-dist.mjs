@@ -21,6 +21,14 @@ const requiredFiles = [
   "rss.xml",
   "sitemap-index.xml",
   "search-index.json",
+  "robots.txt",
+  "og/site.svg",
+  "og/posts/subagent-collaboration.svg",
+  "og/posts/agent-llm-skill-mcp.svg",
+  "og/posts/timefold-solver.svg",
+  "og/posts/back-pruning.svg",
+  "og/posts/mysql-temp-table.svg",
+  "og/posts/docker-start.svg",
   "favicon.svg",
   "assets/music/使一颗心免于哀伤-哼唱.mp3",
   "assets/music/cover/109951169585655912.webp",
@@ -66,9 +74,31 @@ assert.ok(homeHtml.includes("你好，我是 animasomni"), "Personalized Hero gr
 assert.ok(homeHtml.includes('id="music-dock"'), "Floating music player missing");
 assert.ok(homeHtml.includes('id="page-scroll-bar"'), "Global scroll progress bar missing");
 assert.ok(aboutHtml.includes('data-reveal='), "Scroll reveal markers missing");
+assert.ok(homeHtml.includes('application/ld+json'), "JSON-LD missing on home page");
+assert.ok(homeHtml.includes('/og/site.svg'), "Site OG image missing on home page");
+assert.ok(homeHtml.includes('AI 工程与多 Agent 协作'), "4th AI domain card missing on home page");
+assert.ok(aboutHtml.includes('data-gb-admin-open'), "Guestbook admin trigger missing on /about/");
+assert.ok(aboutHtml.includes('application/ld+json'), "Person JSON-LD missing on /about/");
 assert.ok(postHtml.includes("Timefold Solver"), "Migrated post title missing");
+assert.ok(postHtml.includes('/og/posts/timefold-solver.svg'), "Post OG image missing on article page");
+assert.ok(postHtml.includes('application/ld+json'), "BlogPosting JSON-LD missing on article page");
+assert.ok(postHtml.includes('data-post-engagement'), "PostEngagement bar missing on article page");
 assert.ok(postHtml.includes('id="toc-mobile"'), "Mobile collapsible TOC missing");
 assert.ok(postHtml.includes("animasomni"), "Author animasomni missing on post page");
+
+const aiPostHtml = readFileSync(join(distDir, "posts/agent-llm-skill-mcp/index.html"), "utf8");
+assert.ok(aiPostHtml.includes('class="arch-diagram"'), "Inline SVG architecture diagram missing in agent-llm-skill-mcp");
+const subagentPostHtml = readFileSync(join(distDir, "posts/subagent-collaboration/index.html"), "utf8");
+assert.ok(subagentPostHtml.includes('class="arch-diagram"'), "Inline SVG architecture diagram missing in subagent-collaboration");
+
+const notFoundHtml = readFileSync(join(distDir, "404.html"), "utf8");
+assert.ok(notFoundHtml.includes('name="robots" content="noindex"'), "404 page must emit noindex meta");
+assert.ok(!notFoundHtml.includes('rel="canonical"'), "404 page must omit canonical link");
+
+const siteOgSvg = readFileSync(join(distDir, "og/site.svg"), "utf8");
+assert.ok(siteOgSvg.includes("<svg ") && siteOgSvg.includes("animasomni"), "Invalid site OG SVG");
+const postOgSvg = readFileSync(join(distDir, "og/posts/subagent-collaboration.svg"), "utf8");
+assert.ok(postOgSvg.includes("<svg ") && postOgSvg.includes("Agent"), "Invalid post OG SVG");
 
 const searchIndex = JSON.parse(readFileSync(join(distDir, "search-index.json"), "utf8"));
 assert.equal(searchIndex.length, 6, "Expected 6 posts in search-index.json");

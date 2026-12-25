@@ -40,7 +40,7 @@ const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
         }
       </div>
 
-      <label class="inline-search" aria-label="筛选文章">
+      <label class="inline-search" for="archive-filter-input">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="muted">
           <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.3" />
           <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
@@ -48,6 +48,7 @@ const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
         <input
           id="archive-filter-input"
           type="search"
+          aria-label="筛选文章"
           placeholder="实时过滤标题或标签…"
           autocomplete="off"
         />
@@ -64,12 +65,12 @@ const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
       }
     </div>
 
-    <p id="archive-results-caption" class="mono muted" style="margin: 8px 0 16px;">
+    <p id="archive-results-caption" class="mono muted" role="status" aria-live="polite" style="margin: 8px 0 16px;">
       共显示 {posts.length} / {posts.length} 篇文章
     </p>
 
     <div id="archive-list" class="post-stack" style="margin-bottom: 72px;">
-      {posts.map((post, idx) => <PostRow post={post} index={idx} />)}
+      {posts.map((post, idx) => <PostRow post={post} index={idx} headingTag="h2" />)}
     </div>
 
     <div
@@ -91,7 +92,8 @@ const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
       const caption = document.getElementById("archive-results-caption");
       const empty = document.getElementById("archive-empty");
       const resetBtn = document.getElementById("archive-reset");
-      if (!list || !input) return;
+      if (!list || !input || list.dataset.archiveBound) return;
+      list.dataset.archiveBound = "1";
 
       const listEl = list;
       const inputEl = input;
@@ -153,7 +155,7 @@ const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
           if (q) next.set("q", q);
           const qs = next.toString();
           const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-          history.replaceState(null, "", target);
+          history.replaceState(history.state, "", target);
         }
       }
 

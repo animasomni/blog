@@ -59,7 +59,26 @@ import { guestbookConfig, NOTE_COLORS, NOTE_EMOJIS } from "@config/guestbook";
           <span class="field-pulse-dot" style="width: 6px; height: 6px;"></span>
           <span>舷窗便签墙</span>
         </span>
-        <span class="mono muted" data-gb-count>共 {guestbookConfig.seedNotes.length} 条留言</span>
+        <div class="gb-frame-right">
+          <span class="mono muted" data-gb-count>共 {guestbookConfig.seedNotes.length} 条留言</span>
+          <button
+            type="button"
+            class="gb-admin-trigger"
+            data-gb-admin-open
+            aria-haspopup="dialog"
+            title="留言管理"
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 1.6l5.2 2.1v4c0 3.2-2.2 5.6-5.2 6.5-3-.9-5.2-3.3-5.2-6.5v-4L8 1.6z"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>管理</span>
+          </button>
+        </div>
       </div>
 
       <div id="gb-board" class="gb-board" data-gb-board aria-label="可拖拽便签画布"></div>
@@ -99,6 +118,15 @@ import { guestbookConfig, NOTE_COLORS, NOTE_EMOJIS } from "@config/guestbook";
         </div>
 
         <form class="gb-form" data-gb-form>
+          <input
+            type="text"
+            name="website"
+            tabindex="-1"
+            autocomplete="off"
+            class="gb-hp"
+            aria-hidden="true"
+            data-gb-hp
+          />
           <div class="gb-field">
             <div class="gb-field-label">
               <label for="gb-content-input">留言内容</label>
@@ -183,6 +211,100 @@ import { guestbookConfig, NOTE_COLORS, NOTE_EMOJIS } from "@config/guestbook";
             <button type="submit" class="btn-plasma" data-gb-submit>发布便签</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Guestbook Admin Modal -->
+    <div
+      class="gb-modal-backdrop"
+      data-gb-admin-modal
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gb-admin-title"
+      hidden
+    >
+      <div class="gb-modal gb-modal--admin">
+        <div class="gb-modal-head">
+          <div>
+            <h3 id="gb-admin-title">留言板管理</h3>
+            <p class="muted" data-gb-admin-sub>验证管理员口令后可置顶、删除、恢复留言或导出备份。</p>
+          </div>
+          <button type="button" class="mp-close-btn" data-gb-admin-close aria-label="关闭管理弹窗">
+            关闭 ✕
+          </button>
+        </div>
+
+        <div class="gb-admin-local" data-gb-admin-local hidden>
+          <p>
+            当前为本地存储模式，尚未配置远端持久化服务（<code>PUBLIC_GUESTBOOK_API</code>）。
+            你可以一键导出当前浏览器中的本地便签 JSON 备份。
+          </p>
+          <div class="gb-admin-local-actions">
+            <button type="button" class="btn-ghost" data-gb-local-export>
+              导出本地便签 JSON
+            </button>
+          </div>
+        </div>
+
+        <form class="gb-admin-login" data-gb-admin-login hidden>
+          <div class="gb-field">
+            <label for="gb-admin-token-input">管理员口令</label>
+            <input
+              id="gb-admin-token-input"
+              class="gb-admin-input"
+              type="password"
+              data-gb-admin-token
+              placeholder="输入管理口令（仅存当前会话 sessionStorage）"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <p class="gb-admin-err" data-gb-admin-err role="alert" hidden></p>
+          <div class="gb-form-actions">
+            <button type="button" class="btn-ghost" data-gb-admin-close>取消</button>
+            <button type="submit" class="btn-plasma" data-gb-admin-submit>进入管理</button>
+          </div>
+        </form>
+
+        <div class="gb-admin-panel" data-gb-admin-panel hidden>
+          <div class="gb-admin-bar">
+            <span class="mono muted" data-gb-admin-status>已连接远端服务</span>
+            <div class="gb-admin-bar-actions">
+              <button type="button" class="gb-act-btn" data-gb-admin-refresh>刷新</button>
+              <button type="button" class="gb-act-btn" data-gb-admin-export>导出备份 JSON</button>
+              <button type="button" class="gb-act-btn gb-act-btn--danger" data-gb-admin-logout>
+                退出管理
+              </button>
+            </div>
+          </div>
+
+          <p class="gb-admin-err" data-gb-admin-panel-err role="alert" hidden></p>
+
+          <div class="gb-admin-kpis" aria-label="站点互动概览">
+            <div class="gb-kpi">
+              <span class="gb-kpi-label">活跃留言</span>
+              <strong class="gb-kpi-val" data-gb-kpi="active">0</strong>
+            </div>
+            <div class="gb-kpi">
+              <span class="gb-kpi-label">已删留言</span>
+              <strong class="gb-kpi-val" data-gb-kpi="deleted">0</strong>
+            </div>
+            <div class="gb-kpi">
+              <span class="gb-kpi-label">置顶数</span>
+              <strong class="gb-kpi-val" data-gb-kpi="pinned">0</strong>
+            </div>
+            <div class="gb-kpi">
+              <span class="gb-kpi-label">全站阅读</span>
+              <strong class="gb-kpi-val" data-gb-kpi="totalViews">0</strong>
+            </div>
+            <div class="gb-kpi">
+              <span class="gb-kpi-label">全站点赞</span>
+              <strong class="gb-kpi-val" data-gb-kpi="totalLikes">0</strong>
+            </div>
+          </div>
+
+          <div class="gb-admin-list" data-gb-admin-list aria-label="全部留言列表"></div>
+        </div>
       </div>
     </div>
   </div>

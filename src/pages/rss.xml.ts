@@ -4,7 +4,9 @@ import { siteConfig } from "@config/site";
 import { getPublishedPosts } from "@utils/posts";
 
 export async function GET(context: APIContext) {
-  const posts = await getPublishedPosts();
+  const posts = (await getPublishedPosts()).sort(
+    (a, b) => b.entry.data.published.getTime() - a.entry.data.published.getTime()
+  );
   return rss({
     title: siteConfig.title,
     description: siteConfig.description,
@@ -14,7 +16,7 @@ export async function GET(context: APIContext) {
       pubDate: post.entry.data.published,
       description: post.excerpt,
       link: post.url,
-      categories: [post.entry.data.category, ...post.entry.data.tags],
+      categories: [...new Set([post.entry.data.category, ...post.entry.data.tags].filter(Boolean))],
     })),
     customData: `<language>${siteConfig.lang}</language>`,
   });

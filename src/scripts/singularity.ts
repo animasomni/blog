@@ -139,6 +139,14 @@ class SingularityEngine {
   private simTime = 0;
   private hidden = false;
   private isLight = false;
+  private reducedMotion = false;
+  private reducedMotionQuery: MediaQueryList;
+  private ac = new AbortController();
+
+  private activeCount = 640;
+  private lowPower = false;
+  private emaDt = 16.7;
+  private slowFrames = 0;
 
   private particles: Particle[] = [];
   private shockwaves: Shockwave[] = [];
@@ -174,18 +182,26 @@ class SingularityEngine {
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
     this.sprites = buildSprites();
+    this.hidden = document.hidden;
+    this.reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.reducedMotion = this.reducedMotionQuery.matches;
+    this.host.dataset.reducedMotion = String(this.reducedMotion);
 
     this.initParticles();
-    this.resize();
-    this.syncTheme();
+    this.resize(false);
     this.bindEvents();
-    this.setMode(this.readPageMode());
-    this.render(performance.now());
-    this.startLoop();
+    this.syncPage(this.readPageMode());
   }
 
   private readPageMode(): SingularityMode {
     return document.body.dataset.field === "reading" ? "reading" : "nova";
+  }
+
+  private computeBaseBudget(): number {
+    if (this.isMobile) return 300;
+    const cores = navigator.hardwareConcurrency;
+    if (cores && cores <= 4) return 420;
+    return this.particles.length;
   }
 
   private initParticles(): void {
@@ -193,7 +209,9 @@ class SingularityEngine {
     const total = 640;
     this.particles = [];
     for (let i = 0; i < total; i++) {
-      const layer = i < 420 ? 0 : i < 560 ? 1 : 2;
+      // Mod-7 stratification preserves all 3 layers & uniform 30-edge coverage at any budget
+      const mod = i % 7;
+      const layer = mod < 4 ? 0 : mod < 6 ? 1 : 2;
       const orbitR =
         layer === 0
           ? 0.56 + Math.pow(rand(), 0.72) * 1.15
@@ -228,23 +246,48 @@ class SingularityEngine {
     }
   }
 
-  public resize(): void {
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
+  public isAttachedTo(canvas: HTMLCanvasElement, host: HTMLElement): boolean {
+    return this.canvas === canvas && this.host === host;
+  }
+
+  public destroy(): void {
+    this.stopLoop();
+    this.ac.abort();
+  }
+
+  public resize(redraw = true): void {
+    this.width = Math.max(1, window.innerWidth || 0);
+    this.height = Math.max(1, window.innerHeight || 0);
     this.isMobile = this.width <= 768;
+    const baseBudget = this.computeBaseBudget();
+    this.activeCount = this.lowPower ? Math.min(this.activeCount, baseBudget) : baseBudget;
     this.dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    this.canvas.width = Math.max(1, Math.round(this.width * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.height * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (redraw && this.particles.length) {
+      this.render(performance.now());
+    }
   }
 
   public setMode(next: SingularityMode): void {
     this.mode = next;
     this.host.dataset.field = next;
     this.render(performance.now());
-    if (next !== "reading") {
+    if (next === "reading" && this.shockwaves.length === 0) {
+      this.stopLoop();
+    } else {
       this.startLoop();
     }
+  }
+
+  public syncPage(next: SingularityMode): void {
+    this.isLight = document.documentElement.dataset.theme === "light";
+    if (!this.reducedMotion) {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      this.targetScrollPitch = (window.scrollY / max) * 0.65;
+    }
+    this.setMode(next);
   }
 
   public syncTheme(): void {
@@ -253,12 +296,11 @@ class SingularityEngine {
   }
 
   public warp(dir: number): void {
-    if (this.mode === "reading") return;
+    if (this.mode === "reading" || this.reducedMotion) return;
     this.warpOffset = Math.max(-0.45, Math.min(0.45, this.warpOffset + dir * 0.28));
     this.velRotY += dir * 0.042;
     this.velRotX += dir * 0.014;
-    const count = this.isMobile ? 320 : this.particles.length;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < this.activeCount; i++) {
       const p = this.particles[i];
       p.vz += dir * (0.28 + p.seed * 0.55);
     }
@@ -266,7 +308,7 @@ class SingularityEngine {
   }
 
   public burst(strength = 1.0, clientX?: number, clientY?: number): void {
-    if (this.mode === "reading") return;
+    if (this.mode === "reading" || this.reducedMotion) return;
     const { cx, cy } = this.getAnchor();
     const sx = clientX ?? cx;
     const sy = clientY ?? cy;
@@ -280,8 +322,7 @@ class SingularityEngine {
       strength,
     });
 
-    const count = this.isMobile ? 320 : this.particles.length;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < this.activeCount; i++) {
       const p = this.particles[i];
       const len = Math.hypot(p.x, p.y, p.z) || 1;
       const kick = (0.35 + p.seed * 0.75) * strength;
@@ -290,6 +331,37 @@ class SingularityEngine {
       p.vz += (p.z / len) * kick;
     }
     this.startLoop();
+  }
+
+  private resetDynamicMotion(): void {
+    this.shockwaves.length = 0;
+    this.trail.length = 0;
+    this.warpOffset = 0;
+    this.velRotX = 0;
+    this.velRotY = 0;
+    this.dragRotX = 0;
+    this.dragRotY = 0;
+    this.pointerX = 0;
+    this.pointerY = 0;
+    this.targetPX = 0;
+    this.targetPY = 0;
+    this.mouseX = -9999;
+    this.mouseY = -9999;
+    this.scrollPitch = 0;
+    this.targetScrollPitch = 0;
+    this.pointerDown = false;
+    this.dragging = false;
+    this.didDrag = false;
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      const pos = this.computeTarget(p, i, this.simTime);
+      p.x = pos.x;
+      p.y = pos.y;
+      p.z = pos.z;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+    }
   }
 
   private getAnchor(): { cx: number; cy: number; scale: number } {
@@ -309,32 +381,36 @@ class SingularityEngine {
     if (!(target instanceof Element)) return false;
     return Boolean(
       target.closest(
-        "a, button, input, textarea, select, pre, code, table, details, summary, [role='dialog'], .gb-frame"
+        "a, button, input, textarea, select, pre, code, table, details, summary, [role='dialog'], .gb-frame, .mp-backdrop"
       )
     );
   }
 
   private bindEvents(): void {
-    window.addEventListener("resize", () => this.resize(), { passive: true });
+    const { signal } = this.ac;
+
+    window.addEventListener("resize", () => this.resize(), { passive: true, signal });
     window.addEventListener(
       "scroll",
       () => {
+        if (this.reducedMotion || this.mode === "reading") return;
         const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
         this.targetScrollPitch = (window.scrollY / max) * 0.65;
       },
-      { passive: true }
+      { passive: true, signal }
     );
 
     window.addEventListener(
       "pointermove",
       (e) => {
+        if (this.reducedMotion) return;
         this.mouseX = e.clientX;
         this.mouseY = e.clientY;
         if (this.width > 0 && this.height > 0) {
           this.targetPX = (e.clientX / this.width - 0.5) * 2;
           this.targetPY = (e.clientY / this.height - 0.5) * 2;
         }
-        if (!this.isMobile && this.mode !== "reading") {
+        if (!this.isMobile && !this.lowPower && this.mode !== "reading") {
           this.trail.push({ x: e.clientX, y: e.clientY, born: performance.now() });
           if (this.trail.length > 18) this.trail.shift();
         }
@@ -362,13 +438,13 @@ class SingularityEngine {
           this.lastY = e.clientY;
         }
       },
-      { passive: true }
+      { passive: true, signal }
     );
 
     window.addEventListener(
       "pointerdown",
       (e) => {
-        if (this.mode === "reading" || this.isInteractive(e.target)) return;
+        if (this.reducedMotion || this.mode === "reading" || this.isInteractive(e.target)) return;
         this.pointerDown = true;
         this.dragging = false;
         this.didDrag = false;
@@ -378,13 +454,13 @@ class SingularityEngine {
         this.lastX = e.clientX;
         this.lastY = e.clientY;
       },
-      { passive: true }
+      { passive: true, signal }
     );
 
     window.addEventListener(
       "pointerup",
       (e) => {
-        if (this.pointerDown && !this.didDrag && !this.isInteractive(e.target)) {
+        if (!this.reducedMotion && this.pointerDown && !this.didDrag && !this.isInteractive(e.target)) {
           const heldMs = Math.min(900, performance.now() - this.chargeStart);
           const power = 0.85 + (heldMs / 900) * 1.15;
           this.burst(power, e.clientX, e.clientY);
@@ -392,23 +468,54 @@ class SingularityEngine {
         this.pointerDown = false;
         this.dragging = false;
       },
-      { passive: true }
+      { passive: true, signal }
     );
 
-    document.addEventListener("visibilitychange", () => {
-      this.hidden = document.hidden;
-      if (!this.hidden) {
-        this.lastTime = performance.now();
-        this.startLoop();
-      }
-    });
+    window.addEventListener(
+      "pointercancel",
+      () => {
+        this.pointerDown = false;
+        this.dragging = false;
+      },
+      { passive: true, signal }
+    );
 
-    window.addEventListener("animasomni:theme", () => this.syncTheme());
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        this.hidden = document.hidden;
+        if (this.hidden) {
+          this.stopLoop();
+        } else {
+          this.lastTime = performance.now();
+          this.slowFrames = 0;
+          this.startLoop();
+        }
+      },
+      { signal }
+    );
 
-    document.addEventListener("astro:page-load", () => {
-      this.setMode(this.readPageMode());
-      this.syncTheme();
-    });
+    this.reducedMotionQuery.addEventListener(
+      "change",
+      (e) => {
+        this.reducedMotion = e.matches;
+        this.host.dataset.reducedMotion = String(this.reducedMotion);
+        if (this.reducedMotion) {
+          this.stopLoop();
+          this.resetDynamicMotion();
+          this.render(performance.now());
+        } else {
+          this.lastTime = performance.now();
+          this.emaDt = 16.7;
+          this.slowFrames = 0;
+          this.render(performance.now());
+          this.startLoop();
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener("animasomni:theme", () => this.syncTheme(), { signal });
   }
 
   private computeTarget(p: Particle, idx: number, t: number): { x: number; y: number; z: number } {
@@ -432,14 +539,44 @@ class SingularityEngine {
     };
   }
 
+  private stopLoop(): void {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
   private startLoop(): void {
-    if (this.rafId) return;
+    if (this.rafId || this.hidden || this.reducedMotion) return;
+    if (this.mode === "reading" && this.shockwaves.length === 0) return;
+
+    this.lastTime = performance.now();
     const tick = (now: number) => {
       this.rafId = 0;
-      if (this.hidden) return;
+      if (this.hidden || this.reducedMotion) return;
 
-      const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+      const rawDtMs = now - this.lastTime;
       this.lastTime = now;
+
+      // Adaptive frame-budget throttling: step down particles & drop trails on sustained slow frames
+      if (rawDtMs > 0 && rawDtMs < 250) {
+        this.emaDt = this.emaDt * 0.9 + rawDtMs * 0.1;
+        if (this.emaDt > 36) {
+          this.slowFrames++;
+          if (this.slowFrames > 30) {
+            this.lowPower = true;
+            this.trail.length = 0;
+            if (this.activeCount > 260) {
+              this.activeCount = Math.max(260, this.activeCount - 100);
+            }
+            this.slowFrames = 0;
+          }
+        } else {
+          this.slowFrames = 0;
+        }
+      }
+
+      const dt = Math.min(Math.max(0, rawDtMs) / 1000, 0.05);
       this.simTime += dt;
 
       this.pointerX += (this.targetPX - this.pointerX) * 0.07;
@@ -456,11 +593,10 @@ class SingularityEngine {
         this.dragRotY *= 0.986;
       }
 
-      const count = this.isMobile ? 320 : this.particles.length;
       const holding = this.pointerDown && !this.dragging;
       const pull = holding ? 0.92 : 1.0;
 
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < this.activeCount; i++) {
         const p = this.particles[i];
         const target = this.computeTarget(p, i, this.simTime);
         const tx = target.x * pull;
@@ -488,10 +624,12 @@ class SingularityEngine {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
+    if (w <= 1 || h <= 1) return;
+
     const anchor = this.getAnchor();
     const cx = anchor.cx;
     const cy = anchor.cy;
-    const scale = anchor.scale * (1 + this.warpOffset * 0.36);
+    const scale = Math.max(1, anchor.scale * (1 + this.warpOffset * 0.36));
     const isLight = this.isLight;
     const bank = isLight ? this.sprites.light : this.sprites.dark;
 
@@ -512,17 +650,19 @@ class SingularityEngine {
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
 
-    const rx =
-      0.26 +
-      Math.sin(this.simTime * 0.32) * 0.09 -
-      this.pointerY * 0.24 +
-      this.scrollPitch +
-      this.dragRotX;
-    const ry =
-      this.simTime * 0.18 +
-      this.pointerX * 0.34 +
-      this.scrollPitch * 1.15 +
-      this.dragRotY;
+    const rx = this.reducedMotion
+      ? 0.26
+      : 0.26 +
+        Math.sin(this.simTime * 0.32) * 0.09 -
+        this.pointerY * 0.24 +
+        this.scrollPitch +
+        this.dragRotX;
+    const ry = this.reducedMotion
+      ? 0.34
+      : this.simTime * 0.18 +
+        this.pointerX * 0.34 +
+        this.scrollPitch * 1.15 +
+        this.dragRotY;
     const fov = 3.8;
 
     // 2. Glowing Supernova Core icosahedron energy wireframe
@@ -552,8 +692,7 @@ class SingularityEngine {
     ctx.save();
     if (!isLight) ctx.globalCompositeOperation = "lighter";
 
-    const count = this.isMobile ? 320 : this.particles.length;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < this.activeCount; i++) {
       const p = this.particles[i];
       const rp = rotate3(p.x, p.y, p.z, rx, ry);
       if (rp.z > fov - 0.4) continue;
@@ -561,7 +700,7 @@ class SingularityEngine {
       let sx = cx + rp.x * scale * persp;
       let sy = cy + rp.y * scale * persp;
 
-      if (!this.isMobile && this.mode !== "reading") {
+      if (!this.isMobile && !this.reducedMotion && this.mode !== "reading") {
         const mdx = sx - this.mouseX;
         const mdy = sy - this.mouseY;
         const md = Math.hypot(mdx, mdy);
@@ -573,7 +712,7 @@ class SingularityEngine {
       }
 
       const depthAlpha = Math.max(0.14, Math.min(1, (rp.z + 1.6) / 2.6));
-      const twinkle = 0.72 + 0.28 * Math.sin(this.simTime * 2.2 + p.seed * 18);
+      const twinkle = this.reducedMotion ? 0.88 : 0.72 + 0.28 * Math.sin(this.simTime * 2.2 + p.seed * 18);
       const drawSize = p.size * persp * (this.isMobile ? 4.4 : 5.4);
       ctx.globalAlpha = depthAlpha * twinkle * (isLight ? 0.72 : 0.92);
       ctx.drawImage(
@@ -585,39 +724,43 @@ class SingularityEngine {
       );
     }
 
-    // 4. Luminous cursor stardust wake (desktop)
-    this.trail = this.trail.filter((dot) => {
-      const age = (now - dot.born) / 420;
-      if (age >= 1) return false;
-      const sz = (1 - age) * 18;
-      ctx.globalAlpha = (1 - age) * (isLight ? 0.28 : 0.45);
-      ctx.drawImage(bank[0], dot.x - sz * 0.5, dot.y - sz * 0.5, sz, sz);
-      return true;
-    });
+    // 4. Luminous cursor stardust wake (desktop, normal power & motion)
+    if (this.trail.length > 0 && !this.lowPower && !this.reducedMotion) {
+      this.trail = this.trail.filter((dot) => {
+        const age = (now - dot.born) / 420;
+        if (age >= 1) return false;
+        const sz = (1 - age) * 18;
+        ctx.globalAlpha = (1 - age) * (isLight ? 0.28 : 0.45);
+        ctx.drawImage(bank[0], dot.x - sz * 0.5, dot.y - sz * 0.5, sz, sz);
+        return true;
+      });
+    }
 
     // 5. Expanding chromatic shockwave rings on click / hold-release
-    this.shockwaves = this.shockwaves.filter((sw) => {
-      const prog = (now - sw.born) / sw.duration;
-      if (prog >= 1) return false;
-      const ease = 1 - Math.pow(1 - prog, 3);
-      const r = 18 + ease * Math.min(w, h) * 0.48 * Math.min(1.4, sw.strength);
-      const alpha = (1 - prog) * 0.65;
+    if (this.shockwaves.length > 0 && !this.reducedMotion) {
+      this.shockwaves = this.shockwaves.filter((sw) => {
+        const prog = (now - sw.born) / sw.duration;
+        if (prog >= 1) return false;
+        const ease = 1 - Math.pow(1 - prog, 3);
+        const r = 18 + ease * Math.min(w, h) * 0.48 * Math.min(1.4, sw.strength);
+        const alpha = (1 - prog) * 0.65;
 
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = isLight ? "rgba(10,145,162,0.85)" : "rgba(56,246,255,0.95)";
-      ctx.lineWidth = 2.2 * (1 - prog * 0.6);
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = isLight ? "rgba(10,145,162,0.85)" : "rgba(56,246,255,0.95)";
+        ctx.lineWidth = 2.2 * (1 - prog * 0.6);
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+        ctx.stroke();
 
-      ctx.globalAlpha = alpha * 0.75;
-      ctx.strokeStyle = isLight ? "rgba(204,42,118,0.75)" : "rgba(244,63,142,0.9)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, r * 0.76, 0, Math.PI * 2);
-      ctx.stroke();
-      return true;
-    });
+        ctx.globalAlpha = alpha * 0.75;
+        ctx.strokeStyle = isLight ? "rgba(204,42,118,0.75)" : "rgba(244,63,142,0.9)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r * 0.76, 0, Math.PI * 2);
+        ctx.stroke();
+        return true;
+      });
+    }
 
     ctx.restore();
   }
@@ -633,11 +776,14 @@ export function initSingularity(): void {
   const host = document.getElementById("singularity-field");
   const canvas = document.getElementById("singularity-canvas") as HTMLCanvasElement | null;
   if (!host || !canvas) return;
+  const mode: SingularityMode =
+    document.body.dataset.field === "reading" ? "reading" : "nova";
   if (window.__animasomniField) {
-    const mode: SingularityMode =
-      document.body.dataset.field === "reading" ? "reading" : "nova";
-    window.__animasomniField.setMode(mode);
-    return;
+    if (window.__animasomniField.isAttachedTo(canvas, host)) {
+      window.__animasomniField.syncPage(mode);
+      return;
+    }
+    window.__animasomniField.destroy();
   }
   try {
     window.__animasomniField = new SingularityEngine(canvas, host);

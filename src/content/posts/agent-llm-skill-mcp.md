@@ -21,18 +21,137 @@ author: "animasomni"
 
 ## 一、 四层全景图：一次任务里它们怎么配合？
 
-当你在终端或 IDE 里向 AI 下达一个复杂任务时，背后的协作链路大致是这样的：
+当你在终端或 IDE 里向 AI 下达一个复杂任务时，背后的四层职责与调用闭环大致是这样的：
 
-```text
-用户任务
-  └─▶ Agent（运行时循环：管上下文、拆步骤、控权限与终止条件）
-        ├─ 1. 按需加载 ──▶ Skill（领域规范 / 流程清单 / 避坑指南）
-        ├─ 2. 推理决策 ──▶ 大模型 LLM（结合上下文决定下一步做什么）
-        └─ 3. 调用外设 ──▶ MCP Server（查数据库 / 搜网页 / 调 GitHub / 跑工具）
-              │
-              ▼
-        拿到真实执行结果 ──▶ 喂回上下文 ──▶ 下一轮推理，直到验证通过交付
-```
+<figure class="arch-diagram">
+  <svg viewBox="0 0 920 520" role="img" aria-label="AI 工程四层架构与调用闭环图：LLM 大脑、Agent 执行闭环、MCP 外部协议连接与 Skill 规范注入" font-family="system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', sans-serif">
+    <defs>
+      <pattern id="ai4-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1" fill="var(--diag-grid, rgba(167, 139, 250, 0.09))" />
+      </pattern>
+      <marker id="ai4-arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--cyan, #38f6ff)" />
+      </marker>
+      <marker id="ai4-arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--violet, #a78bfa)" />
+      </marker>
+      <marker id="ai4-arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--rose, #f43f8e)" />
+      </marker>
+      <marker id="ai4-arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--gold, #fbbf24)" />
+      </marker>
+    </defs>
+    <rect x="1" y="1" width="918" height="518" rx="16" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.22))" />
+    <rect x="1" y="1" width="918" height="518" rx="16" fill="url(#ai4-grid)" />
+    <text x="32" y="38" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">AI 工程四层架构与调用闭环</text>
+    <g font-size="11" fill="var(--muted, #939db8)">
+      <circle cx="536" cy="34" r="4" fill="var(--cyan, #38f6ff)" />
+      <text x="546" y="38">LLM 大脑</text>
+      <circle cx="622" cy="34" r="4" fill="var(--violet, #a78bfa)" />
+      <text x="632" y="38">Agent 闭环</text>
+      <circle cx="716" cy="34" r="4" fill="var(--gold, #fbbf24)" />
+      <text x="726" y="38">Skill 规范</text>
+      <circle cx="804" cy="34" r="4" fill="var(--rose, #f43f8e)" />
+      <text x="814" y="38">MCP 协议</text>
+    </g>
+    <g>
+      <rect x="32" y="72" width="172" height="54" rx="12" fill="var(--diag-card, #0f1322)" stroke="var(--line-strong, rgba(56, 246, 255, 0.52))" stroke-width="1.2" />
+      <text x="118" y="95" text-anchor="middle" fill="var(--ink, #f3f6fc)" font-size="13" font-weight="600">用户任务</text>
+      <text x="118" y="113" text-anchor="middle" fill="var(--muted, #939db8)" font-size="10.5">IDE / 终端复杂目标</text>
+    </g>
+    <path d="M 204 99 L 260 99" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#ai4-arr-cyan)" />
+    <text x="232" y="90" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="10">下发目标</text>
+    <g>
+      <rect x="266" y="62" width="388" height="148" rx="15" fill="var(--diag-violet-bg, rgba(167, 139, 250, 0.11))" stroke="var(--violet, #a78bfa)" stroke-width="1.5" />
+      <text x="282" y="84" fill="var(--violet, #a78bfa)" font-size="10.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">LAYER 02 · AGENT 执行引擎</text>
+      <text x="638" y="84" text-anchor="end" fill="var(--muted, #939db8)" font-size="10.5">运行时调度循环</text>
+      <text x="460" y="106" text-anchor="middle" fill="var(--ink, #f3f6fc)" font-size="11.5">管上下文窗口 · 拆步骤 · 控权限与终止条件</text>
+      <g font-size="11" font-weight="500" fill="var(--ink, #f3f6fc)">
+        <rect x="282" y="122" width="78" height="32" rx="8" fill="var(--surface-solid, #0a0c16)" stroke="var(--violet, #a78bfa)" stroke-opacity="0.7" />
+        <text x="321" y="142" text-anchor="middle">Observe</text>
+        <path d="M 360 138 L 372 138" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.4" marker-end="url(#ai4-arr-violet)" />
+        <rect x="376" y="122" width="78" height="32" rx="8" fill="var(--surface-solid, #0a0c16)" stroke="var(--cyan, #38f6ff)" stroke-opacity="0.75" />
+        <text x="415" y="142" text-anchor="middle">Think</text>
+        <path d="M 454 138 L 466 138" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.4" marker-end="url(#ai4-arr-violet)" />
+        <rect x="470" y="122" width="76" height="32" rx="8" fill="var(--surface-solid, #0a0c16)" stroke="var(--rose, #f43f8e)" stroke-opacity="0.75" />
+        <text x="508" y="142" text-anchor="middle">Act</text>
+        <path d="M 546 138 L 558 138" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.4" marker-end="url(#ai4-arr-violet)" />
+        <rect x="562" y="122" width="76" height="32" rx="8" fill="var(--surface-solid, #0a0c16)" stroke="var(--gold, #fbbf24)" stroke-opacity="0.75" />
+        <text x="600" y="142" text-anchor="middle">Verify</text>
+      </g>
+      <path d="M 600 154 L 600 178 Q 600 186 592 186 L 329 186 Q 321 186 321 178 L 321 159" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ai4-arr-violet)" />
+      <rect x="374" y="176" width="172" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--violet, #a78bfa)" stroke-opacity="0.45" />
+      <text x="460" y="190" text-anchor="middle" fill="var(--violet, #a78bfa)" font-size="10">失败纠偏 · 喂回上下文下一轮</text>
+    </g>
+    <path d="M 654 99 L 710 99" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#ai4-arr-cyan)" />
+    <text x="682" y="90" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="10">验证通过</text>
+    <g>
+      <rect x="716" y="72" width="172" height="54" rx="12" fill="var(--diag-cyan-bg, rgba(56, 246, 255, 0.1))" stroke="var(--cyan, #38f6ff)" stroke-width="1.3" stroke-dasharray="5 3" />
+      <text x="802" y="95" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="13" font-weight="600">验收 · 交付结果</text>
+      <text x="802" y="113" text-anchor="middle" fill="var(--muted, #939db8)" font-size="10.5">代码 / DDL / 排查结论</text>
+    </g>
+    <path d="M 166 268 L 166 244 Q 166 238 172 238 L 310 238 Q 316 238 316 232 L 316 215" fill="none" stroke="var(--gold, #fbbf24)" stroke-width="1.6" marker-end="url(#ai4-arr-gold)" />
+    <rect x="176" y="228" width="130" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--gold, #fbbf24)" stroke-opacity="0.5" />
+    <text x="241" y="242" text-anchor="middle" fill="var(--gold, #fbbf24)" font-size="10">1. 按需注入 SOP 规范</text>
+    <path d="M 442 210 L 442 263" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#ai4-arr-cyan)" />
+    <text x="434" y="242" text-anchor="end" fill="var(--cyan, #38f6ff)" font-size="10">2a. 拼接上下文</text>
+    <path d="M 478 268 L 478 215" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#ai4-arr-cyan)" />
+    <text x="486" y="242" text-anchor="start" fill="var(--cyan, #38f6ff)" font-size="10">2b. 输出决策/调用</text>
+    <path d="M 604 215 L 604 232 Q 604 238 610 238 L 748 238 Q 754 238 754 244 L 754 263" fill="none" stroke="var(--rose, #f43f8e)" stroke-width="1.6" marker-start="url(#ai4-arr-rose)" marker-end="url(#ai4-arr-rose)" />
+    <rect x="612" y="228" width="134" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--rose, #f43f8e)" stroke-opacity="0.5" />
+    <text x="679" y="242" text-anchor="middle" fill="var(--rose, #f43f8e)" font-size="10">3. 工具调用 ⇄ 真实结果</text>
+    <g>
+      <rect x="32" y="268" width="268" height="172" rx="14" fill="var(--diag-gold-bg, rgba(251, 191, 36, 0.1))" stroke="var(--gold, #fbbf24)" stroke-width="1.4" />
+      <text x="48" y="291" fill="var(--gold, #fbbf24)" font-size="10.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">LAYER 04 · SKILL</text>
+      <text x="284" y="291" text-anchor="end" fill="var(--muted, #939db8)" font-size="10">渐进式披露</text>
+      <text x="48" y="317" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">领域手册与工作流 SOP</text>
+      <line x1="48" y1="329" x2="284" y2="329" stroke="var(--line, rgba(167, 139, 250, 0.22))" />
+      <text x="48" y="352" fill="var(--muted, #939db8)" font-size="11">• 载体：SKILL.md + 脚本/参考资料</text>
+      <text x="48" y="374" fill="var(--muted, #939db8)" font-size="11">• 职责：沉淀最佳实践、清单与红线</text>
+      <text x="48" y="396" fill="var(--muted, #939db8)" font-size="11">• 机制：按需挂载，不撑爆上下文</text>
+      <text x="48" y="423" fill="var(--gold, #fbbf24)" font-size="10.5">类比：团队开发手册 / 业务插件</text>
+    </g>
+    <g>
+      <rect x="326" y="268" width="268" height="172" rx="14" fill="var(--diag-cyan-bg, rgba(56, 246, 255, 0.1))" stroke="var(--cyan, #38f6ff)" stroke-width="1.4" />
+      <text x="342" y="291" fill="var(--cyan, #38f6ff)" font-size="10.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">LAYER 01 · LLM</text>
+      <text x="578" y="291" text-anchor="end" fill="var(--muted, #939db8)" font-size="10">无状态推理核</text>
+      <text x="342" y="317" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">大模型（决策大脑）</text>
+      <line x1="342" y1="329" x2="578" y2="329" stroke="var(--line, rgba(167, 139, 250, 0.22))" />
+      <text x="342" y="352" fill="var(--muted, #939db8)" font-size="11">• 本质：action = LLM(context)</text>
+      <text x="342" y="374" fill="var(--muted, #939db8)" font-size="11">• 能力：理解意图、逻辑推理与生成</text>
+      <text x="342" y="396" fill="var(--muted, #939db8)" font-size="11">• 边界：无手脚、无状态，依赖宿主</text>
+      <text x="342" y="423" fill="var(--cyan, #38f6ff)" font-size="10.5">类比：无状态 CPU / 决策引擎</text>
+    </g>
+    <g>
+      <rect x="620" y="268" width="268" height="172" rx="14" fill="var(--diag-rose-bg, rgba(244, 63, 142, 0.1))" stroke="var(--rose, #f43f8e)" stroke-width="1.4" />
+      <text x="636" y="291" fill="var(--rose, #f43f8e)" font-size="10.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">LAYER 03 · MCP</text>
+      <text x="872" y="291" text-anchor="end" fill="var(--muted, #939db8)" font-size="10">M × N → M + N</text>
+      <text x="636" y="317" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">统一外设连接协议</text>
+      <line x1="636" y1="329" x2="872" y2="329" stroke="var(--line, rgba(167, 139, 250, 0.22))" />
+      <text x="636" y="352" fill="var(--muted, #939db8)" font-size="11">• Tools：查 SQL / 搜网页 / 提 PR</text>
+      <text x="636" y="374" fill="var(--muted, #939db8)" font-size="11">• Resources：按 URI 读外部数据</text>
+      <text x="636" y="396" fill="var(--muted, #939db8)" font-size="11">• Prompts：服务方预置指令模板</text>
+      <text x="636" y="423" fill="var(--rose, #f43f8e)" font-size="10.5">类比：JDBC 驱动 / USB-C 接口</text>
+    </g>
+    <path d="M 754 440 L 754 456" fill="none" stroke="var(--rose, #f43f8e)" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#ai4-arr-rose)" />
+    <g>
+      <rect x="32" y="460" width="856" height="42" rx="10" fill="var(--diag-card, #0f1322)" stroke="var(--line, rgba(167, 139, 250, 0.22))" stroke-dasharray="4 3" />
+      <text x="48" y="485" fill="var(--muted, #939db8)" font-size="11">外部真实世界（经由 MCP Server 标准化接入）</text>
+      <g font-size="10.5" fill="var(--ink, #f3f6fc)">
+        <rect x="344" y="470" width="120" height="22" rx="6" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.25))" />
+        <text x="404" y="485" text-anchor="middle">MySQL / 数据库</text>
+        <rect x="474" y="470" width="124" height="22" rx="6" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.25))" />
+        <text x="536" y="485" text-anchor="middle">本地代码库 / Shell</text>
+        <rect x="608" y="470" width="124" height="22" rx="6" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.25))" />
+        <text x="670" y="485" text-anchor="middle">GitHub / 工单系统</text>
+        <rect x="742" y="470" width="130" height="22" rx="6" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.25))" />
+        <text x="807" y="485" text-anchor="middle">实时搜索 / 浏览器</text>
+      </g>
+    </g>
+  </svg>
+  <figcaption>图 1 · AI 工程四层架构与调用闭环：Agent 运行时负责串联 LLM 推理大脑、Skill 规范注入与 MCP 外部工具调用</figcaption>
+</figure>
 
 一句话总结：**大模型负责想，MCP 提供手脚和眼睛，Skill 提供专业规矩，Agent 负责把这三样东西串成一个能自己闭环干活的循环。**
 

@@ -26,7 +26,7 @@
     </div>
 
     <div id="search-modal-results" class="search-results">
-      <p class="mono muted" style="padding: 20px;">输入关键词即时检索全部文章…</p>
+      <p class="mono muted" role="status" aria-live="polite" style="padding: 20px;">输入关键词即时检索全部文章…</p>
     </div>
   </div>
 </div>
@@ -44,31 +44,49 @@
   }
 
   let cache: SearchItem[] | null = null;
+  let pendingFetch: Promise<SearchItem[] | null> | null = null;
   let activeIndex = 0;
   let currentMatches: SearchItem[] = [];
   let keyBound = false;
+  let openerEl: HTMLElement | null = null;
 
-  async function loadIndex(): Promise<SearchItem[]> {
+  async function loadIndex(): Promise<SearchItem[] | null> {
     if (cache) return cache;
-    const res = await fetch("/search-index.json");
-    if (!res.ok) return [];
-    cache = (await res.json()) as SearchItem[];
-    return cache;
+    if (pendingFetch) return pendingFetch;
+    pendingFetch = fetch("/search-index.json")
+      .then((res) => (res.ok ? (res.json() as Promise<SearchItem[]>) : null))
+      .then((data) => {
+        if (Array.isArray(data)) cache = data;
+        return cache;
+      })
+      .catch(() => null)
+      .finally(() => {
+        pendingFetch = null;
+      });
+    return pendingFetch;
   }
 
-  function escapeHtml(text: string): string {
-    return text
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function renderMessage(box: HTMLElement, msg: string) {
+    box.replaceChildren();
+    const p = document.createElement("p");
+    p.className = "mono muted";
+    p.setAttribute("role", "status");
+    p.setAttribute("aria-live", "polite");
+    p.style.padding = "24px 20px";
+    p.textContent = msg;
+    box.appendChild(p);
   }
 
-  function renderResults(query: string, items: SearchItem[]) {
+  function renderResults(query: string, items: SearchItem[] | null) {
     const box = document.getElementById("search-modal-results");
     if (!box) return;
-    const q = query.trim().toLowerCase();
+    if (!items) {
+      currentMatches = [];
+      renderMessage(box, "搜索索引加载失败，请稍后重试");
+      return;
+    }
 
+    const q = query.trim().toLowerCase();
     currentMatches = q
       ? items.filter((item) => {
           const hay = `${item.title} ${item.category} ${item.tags.join(" ")} ${item.description} ${item.content}`.toLowerCase();
@@ -79,22 +97,35 @@
     activeIndex = 0;
 
     if (currentMatches.length === 0) {
-      box.innerHTML = `<p class="mono muted" style="padding: 24px 20px;">未找到匹配「${escapeHtml(query)}」的文章</p>`;
+      renderMessage(box, `未找到匹配「${query}」的文章`);
       return;
     }
 
-    box.innerHTML = currentMatches
-      .map(
-        (item, idx) => `
-      <a href="${item.url}" class="search-result-item ${idx === 0 ? "is-selected" : ""}" data-search-idx="${idx}">
-        <div class="mono muted">${escapeHtml(item.date)} · ${escapeHtml(item.category)}${
-          item.tags.length ? " · #" + item.tags.map(escapeHtml).join(" #") : ""
-        }</div>
-        <h4>${escapeHtml(item.title)}</h4>
-        <p>${escapeHtml(item.description)}</p>
-      </a>`
-      )
-      .join("");
+    const frag = document.createDocumentFragment();
+    currentMatches.forEach((item, idx) => {
+      const safeUrl = /^\/(?![/\\\x00-\x20])/.test(item.url) ? item.url : "/";
+      const a = document.createElement("a");
+      a.href = safeUrl;
+      a.className = `search-result-item${idx === 0 ? " is-selected" : ""}`;
+      a.dataset.searchIdx = String(idx);
+
+      const meta = document.createElement("div");
+      meta.className = "mono muted";
+      meta.textContent =
+        `${item.date} · ${item.category}` +
+        (item.tags.length ? ` · #${item.tags.join(" #")}` : "");
+
+      const title = document.createElement("div");
+      title.className = "search-result-title";
+      title.textContent = item.title;
+
+      const p = document.createElement("p");
+      p.textContent = item.description;
+
+      a.append(meta, title, p);
+      frag.appendChild(a);
+    });
+    box.replaceChildren(frag);
   }
 
   function updateSelection() {
@@ -109,19 +140,24 @@
     const backdrop = document.getElementById("search-backdrop");
     const input = document.getElementById("search-modal-input") as HTMLInputElement | null;
     if (!backdrop || !input) return;
+    if (document.activeElement instanceof HTMLElement && !backdrop.contains(document.activeElement)) {
+      openerEl = document.activeElement;
+    }
     backdrop.hidden = false;
-    document.body.style.overflow = "hidden";
     input.focus();
     input.select();
     const items = await loadIndex();
-    renderResults(input.value, items);
+    if (!backdrop.hidden) renderResults(input.value, items);
   }
 
-  function closeSearch() {
+  function closeSearch(restoreFocus = true) {
     const backdrop = document.getElementById("search-backdrop");
     if (!backdrop || backdrop.hidden) return;
     backdrop.hidden = true;
-    document.body.style.overflow = "";
+    if (restoreFocus && openerEl?.isConnected) {
+      openerEl.focus();
+    }
+    openerEl = null;
   }
 
   function bindSearch() {
@@ -132,12 +168,12 @@
 
     if (trigger && !trigger.dataset.searchBound) {
       trigger.dataset.searchBound = "1";
-      trigger.addEventListener("click", openSearch);
+      trigger.addEventListener("click", () => void openSearch());
     }
 
     if (closeBtn && !closeBtn.dataset.searchBound) {
       closeBtn.dataset.searchBound = "1";
-      closeBtn.addEventListener("click", closeSearch);
+      closeBtn.addEventListener("click", () => closeSearch());
     }
 
     if (backdrop && !backdrop.dataset.searchBound) {
@@ -154,6 +190,7 @@
         renderResults(input.value, items);
       });
       input.addEventListener("keydown", (e) => {
+        if (e.isComposing) return;
         if (e.key === "ArrowDown") {
           e.preventDefault();
           if (currentMatches.length) {
@@ -167,11 +204,13 @@
             updateSelection();
           }
         } else if (e.key === "Enter") {
-          const target = currentMatches[activeIndex];
-          if (target) {
+          const link = document.querySelector<HTMLAnchorElement>(
+            `#search-modal-results a[data-search-idx="${activeIndex}"]`
+          );
+          if (link) {
             e.preventDefault();
-            closeSearch();
-            window.location.href = target.url;
+            link.click();
+            closeSearch(false);
           }
         }
       });
@@ -181,25 +220,66 @@
     if (results && !results.dataset.searchBound) {
       results.dataset.searchBound = "1";
       results.addEventListener("click", (e) => {
-        if ((e.target as Element).closest("a")) closeSearch();
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (e.target instanceof Element && e.target.closest("a")) closeSearch(false);
       });
     }
 
     if (!keyBound) {
       keyBound = true;
+      document.addEventListener("astro:before-swap", () => {
+        closeSearch(false);
+        openerEl = null;
+      });
       document.addEventListener("keydown", (e) => {
+        const b = document.getElementById("search-backdrop");
+        const searchOpen = Boolean(b && !b.hidden);
+        const otherDialogOpen = Boolean(
+          document.querySelector('[role="dialog"]:not([hidden]):not(#search-backdrop)')
+        );
+
+        if (searchOpen && !otherDialogOpen && e.key === "Tab" && b) {
+          const focusables = Array.from(
+            b.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((el) => el.offsetParent !== null);
+          if (focusables.length) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+          return;
+        }
+
+        const active = document.activeElement;
         const isTyping =
-          document.activeElement instanceof HTMLInputElement ||
-          document.activeElement instanceof HTMLTextAreaElement;
+          active instanceof Element &&
+          Boolean(active.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
+
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          if (!searchOpen && otherDialogOpen) return;
           e.preventDefault();
-          const b = document.getElementById("search-backdrop");
-          if (b && !b.hidden) closeSearch();
-          else openSearch();
-        } else if (e.key === "/" && !isTyping) {
+          if (searchOpen) closeSearch();
+          else void openSearch();
+        } else if (
+          e.key === "/" &&
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !isTyping &&
+          !searchOpen &&
+          !otherDialogOpen
+        ) {
           e.preventDefault();
-          openSearch();
-        } else if (e.key === "Escape") {
+          void openSearch();
+        } else if (e.key === "Escape" && searchOpen && !otherDialogOpen) {
           closeSearch();
         }
       });
@@ -207,7 +287,7 @@
   }
 
   document.addEventListener("astro:page-load", () => {
-    closeSearch();
+    closeSearch(false);
     bindSearch();
   });
 </script>

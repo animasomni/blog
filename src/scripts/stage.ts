@@ -7,23 +7,44 @@
  */
 
 let cleanupStage: (() => void) | null = null;
+let swapHookBound = false;
+
+const EDITABLE_SELECTOR =
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="slider"], [role="dialog"]:not([hidden])';
 
 function isNarrowViewport(): boolean {
-  return window.matchMedia("(max-width: 900px)").matches;
+  return window.matchMedia("(max-width: 900px), (max-height: 800px)").matches;
 }
 
 function isCoarsePointer(): boolean {
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
+function resetCameraVars(root: HTMLElement): void {
+  root.style.setProperty("--px", "0");
+  root.style.setProperty("--py", "0");
+  root.style.setProperty("--cam-x", "0deg");
+  root.style.setProperty("--cam-y", "0deg");
+}
+
 function hasBlockingOverlay(): boolean {
-  const search = document.getElementById("search-backdrop");
-  if (search && !search.hidden) return true;
+  if (document.documentElement.classList.contains("menu-open")) return true;
+  if (
+    document.querySelector(
+      '[role="dialog"]:not([hidden]), [aria-modal="true"]:not([hidden]), dialog[open]'
+    )
+  ) {
+    return true;
+  }
   const music = document.getElementById("music-dock");
   if (music?.classList.contains("is-expanded")) return true;
-  const gbModal = document.querySelector<HTMLElement>("[data-gb-modal]");
-  if (gbModal && !gbModal.hidden) return true;
-  if (document.documentElement.classList.contains("menu-open")) return true;
+  return false;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest(EDITABLE_SELECTOR)) return true;
+  const active = document.activeElement;
+  if (active instanceof Element && active.closest(EDITABLE_SELECTOR)) return true;
   return false;
 }
 
@@ -31,24 +52,42 @@ export function initSpatialStage(): void {
   cleanupStage?.();
   cleanupStage = null;
 
+  if (!swapHookBound) {
+    swapHookBound = true;
+    document.addEventListener("astro:before-swap", () => {
+      cleanupStage?.();
+      cleanupStage = null;
+    });
+  }
+
   const stageEl = document.getElementById("spatial-stage");
   const root = document.documentElement;
 
   if (!stageEl) {
     document.body.classList.remove("has-stage");
-    root.style.setProperty("--px", "0");
-    root.style.setProperty("--py", "0");
+    resetCameraVars(root);
+    return;
+  }
+
+  const acts = Array.from(stageEl.querySelectorAll<HTMLElement>(".act"));
+  if (!acts.length) {
+    document.body.classList.remove("has-stage");
+    resetCameraVars(root);
     return;
   }
 
   document.body.classList.add("has-stage");
 
-  const acts = Array.from(stageEl.querySelectorAll<HTMLElement>(".act"));
-  const dots = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-stage-go]"));
+  const railDots = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".slide-rail [data-stage-go]")
+  );
+  const goButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-stage-go]"));
   const scrollBar = document.getElementById("page-scroll-bar");
   const stageHint = document.getElementById("stage-nav-hint");
-
-  if (!acts.length) return;
+  const ac = new AbortController();
+  const { signal } = ac;
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let reducedMotion = reducedMotionQuery.matches;
 
   let current = 0;
   let dir = 1;
@@ -64,22 +103,54 @@ export function initSpatialStage(): void {
   let camRaf = 0;
   let lastFrame = 0;
 
+  function stopCamera(): void {
+    if (camRaf) {
+      cancelAnimationFrame(camRaf);
+      camRaf = 0;
+    }
+    lastFrame = 0;
+    px = 0;
+    py = 0;
+    cx = 0;
+    cy = 0;
+    resetCameraVars(root);
+  }
+
   function applyActClasses(): void {
-    stageEl!.style.setProperty("--dir", String(dir));
+    const narrow = isNarrowViewport();
+    stageEl!.dataset.reducedMotion = String(reducedMotion);
+    stageEl!.style.setProperty("--dir", reducedMotion ? "0" : String(dir));
+
     acts.forEach((act, i) => {
       const isCur = i === current;
+      const inactive = !narrow && !isCur;
+      // Blur focus inside an outgoing act before marking it inert/aria-hidden
+      if (inactive && document.activeElement instanceof HTMLElement && act.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
       act.classList.toggle("is-current", isCur);
       act.classList.toggle("is-past", i < current);
       act.classList.toggle("is-future", i > current);
-      act.setAttribute("aria-hidden", isNarrowViewport() ? "false" : String(!isCur));
+      if (inactive) {
+        act.setAttribute("aria-hidden", "true");
+      } else {
+        act.removeAttribute("aria-hidden");
+      }
+      act.inert = inactive;
     });
 
-    dots.forEach((dot, i) => {
-      dot.classList.toggle("is-active", i === current);
-      dot.setAttribute("aria-current", i === current ? "step" : "false");
+    railDots.forEach((dot) => {
+      const idx = Number.parseInt(dot.dataset.stageGo || "-1", 10);
+      const isCur = idx === current;
+      dot.classList.toggle("is-active", isCur);
+      if (isCur) {
+        dot.setAttribute("aria-current", "step");
+      } else {
+        dot.removeAttribute("aria-current");
+      }
     });
 
-    if (scrollBar && !isNarrowViewport()) {
+    if (scrollBar && !narrow) {
       const pct = acts.length > 1 ? current / (acts.length - 1) : 1;
       scrollBar.style.transform = `scaleX(${Math.max(0.06, pct)})`;
     }
@@ -96,30 +167,39 @@ export function initSpatialStage(): void {
     if (isNarrowViewport()) {
       current = clamped;
       applyActClasses();
-      acts[clamped]?.scrollIntoView({ behavior: "smooth", block: "start" });
+      acts[clamped]?.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
       return;
     }
 
     const now = Date.now();
     if (!instant && now < lockUntil) return;
-    lockUntil = now + 620;
+    lockUntil = now + (reducedMotion ? 180 : 620);
 
     dir = clamped > current ? 1 : -1;
     current = clamped;
     applyActClasses();
 
-    // Sync the 3D Supernova Core with the camera's Z-axis fly-through!
-    window.__animasomniField?.warp(dir);
+    // Sync the 3D Supernova Core with the camera's Z-axis fly-through (skipped under reduced motion)
+    if (!reducedMotion) {
+      window.__animasomniField?.warp(dir);
+    }
   }
 
   function step(delta: number): void {
     go(current + delta);
   }
 
-  // Smooth rAF mouse parallax (only active on fine pointers)
+  // Smooth rAF mouse parallax (only active on fine pointers without reduced motion)
   const camSettled = () => Math.abs(px - cx) < 0.0005 && Math.abs(py - cy) < 0.0005;
 
   function tickCamera(now: number): void {
+    if (reducedMotion || isNarrowViewport()) {
+      stopCamera();
+      return;
+    }
     const dt = lastFrame ? Math.min((now - lastFrame) / 16.7, 3) : 1;
     lastFrame = now;
     const k = 1 - Math.pow(1 - 0.085, dt);
@@ -140,7 +220,7 @@ export function initSpatialStage(): void {
   }
 
   function onPointerMove(e: PointerEvent): void {
-    if (isCoarsePointer() || isNarrowViewport()) return;
+    if (reducedMotion || isCoarsePointer() || isNarrowViewport()) return;
     px = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     py = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
     if (!camRaf) camRaf = requestAnimationFrame(tickCamera);
@@ -149,7 +229,7 @@ export function initSpatialStage(): void {
   function onWheel(e: WheelEvent): void {
     if (isNarrowViewport() || hasBlockingOverlay()) return;
     const target = e.target;
-    if (target instanceof Element && target.closest(".mp-deck, .search-dialog")) return;
+    if (target instanceof Element && target.closest('[role="dialog"], .mp-deck, .search-dialog')) return;
 
     const now = performance.now();
     if (Date.now() < lockUntil) {
@@ -168,9 +248,16 @@ export function initSpatialStage(): void {
   }
 
   function onKeyDown(e: KeyboardEvent): void {
-    if (isNarrowViewport() || hasBlockingOverlay() || e.defaultPrevented) return;
-    const target = e.target;
-    if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]")) {
+    if (
+      isNarrowViewport() ||
+      hasBlockingOverlay() ||
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      isEditableTarget(e.target)
+    ) {
       return;
     }
 
@@ -198,23 +285,25 @@ export function initSpatialStage(): void {
   }
 
   function onResize(): void {
-    if (isNarrowViewport()) {
-      root.style.setProperty("--px", "0");
-      root.style.setProperty("--py", "0");
+    if (isNarrowViewport() || reducedMotion) {
+      stopCamera();
     }
     applyActClasses();
   }
 
+  function onMotionChange(e: MediaQueryListEvent): void {
+    reducedMotion = e.matches;
+    if (reducedMotion) stopCamera();
+    applyActClasses();
+  }
+
   // Bind depth rail dots and any internal [data-stage-go] buttons
-  const dotListeners: Array<{ el: HTMLButtonElement; fn: () => void }> = [];
-  dots.forEach((btn) => {
+  goButtons.forEach((btn) => {
     const idx = Number.parseInt(btn.dataset.stageGo || "0", 10);
-    const fn = () => go(idx, true);
-    btn.addEventListener("click", fn);
-    dotListeners.push({ el: btn, fn });
+    btn.addEventListener("click", () => go(idx, true), { signal });
   });
 
-  // Mobile scroll-spy so right/mobile state stays synced on narrow screens
+  // Mobile scroll-spy so state stays synced on narrow screens
   let mobileObs: IntersectionObserver | null = null;
   if ("IntersectionObserver" in window) {
     mobileObs = new IntersectionObserver(
@@ -225,7 +314,12 @@ export function initSpatialStage(): void {
           const idx = acts.indexOf(entry.target as HTMLElement);
           if (idx >= 0) {
             current = idx;
-            dots.forEach((d, i) => d.classList.toggle("is-active", i === current));
+            railDots.forEach((d) => {
+              const isCur = Number.parseInt(d.dataset.stageGo || "-1", 10) === current;
+              d.classList.toggle("is-active", isCur);
+              if (isCur) d.setAttribute("aria-current", "step");
+              else d.removeAttribute("aria-current");
+            });
           }
         });
       },
@@ -234,11 +328,12 @@ export function initSpatialStage(): void {
     acts.forEach((a) => mobileObs?.observe(a));
   }
 
-  window.addEventListener("pointermove", onPointerMove, { passive: true });
-  window.addEventListener("wheel", onWheel, { passive: true });
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("resize", onResize, { passive: true });
-  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pointermove", onPointerMove, { passive: true, signal });
+  window.addEventListener("wheel", onWheel, { passive: true, signal });
+  window.addEventListener("keydown", onKeyDown, { signal });
+  window.addEventListener("resize", onResize, { passive: true, signal });
+  document.addEventListener("visibilitychange", onVisibility, { signal });
+  reducedMotionQuery.addEventListener("change", onMotionChange, { signal });
 
   // Support deep link hashes like /#notes -> jump straight to matching act
   const hashId = window.location.hash.slice(1);
@@ -247,17 +342,17 @@ export function initSpatialStage(): void {
     if (hashIdx > 0) current = hashIdx;
   }
 
+  if (reducedMotion) resetCameraVars(root);
   applyActClasses();
 
   cleanupStage = () => {
-    window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("wheel", onWheel);
-    window.removeEventListener("keydown", onKeyDown);
-    window.removeEventListener("resize", onResize);
-    document.removeEventListener("visibilitychange", onVisibility);
-    dotListeners.forEach(({ el, fn }) => el.removeEventListener("click", fn));
+    ac.abort();
     mobileObs?.disconnect();
-    if (camRaf) cancelAnimationFrame(camRaf);
+    stopCamera();
+    acts.forEach((act) => {
+      act.inert = false;
+      act.removeAttribute("aria-hidden");
+    });
     document.body.classList.remove("has-stage");
   };
 }

@@ -1,6 +1,17 @@
 ---
 import BaseLayout from "@layouts/BaseLayout.astro";
 import { siteConfig } from "@config/site";
+
+const siteCardJson = JSON.stringify(
+  {
+    name: siteConfig.title,
+    url: siteConfig.siteUrl,
+    desc: siteConfig.subtitle,
+    github: siteConfig.author.githubUrl,
+  },
+  null,
+  2
+);
 ---
 
 <BaseLayout
@@ -82,23 +93,25 @@ import { siteConfig } from "@config/site";
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
         <div>
           <span class="mono" style="color: var(--rose);">申请友链</span>
-          <h3 class="cn" style="font-size: 20px; margin: 6px 0 6px;">本站信息（点击一键复制）</h3>
+          <h2 class="cn" style="font-size: 20px; margin: 6px 0 6px;">本站信息（点击一键复制）</h2>
           <p class="muted" style="margin: 0; font-size: 13px;">
             可在 <code>src/config/site.ts</code> 的 <code>friends</code> 数组中随时新增友链卡片。
           </p>
         </div>
-        <button id="copy-site-card" type="button" class="btn-ghost">复制本站友链 JSON</button>
+        <button id="copy-site-card" type="button" class="btn-ghost" data-site-info={siteCardJson}>
+          复制本站友链 JSON
+        </button>
       </div>
     </div>
   </section>
 
-  <script define:vars={{ siteInfo: { name: siteConfig.title, url: siteConfig.siteUrl, desc: siteConfig.subtitle, github: siteConfig.author.githubUrl } }}>
+  <script>
     function bindCopySiteCard() {
       const btn = document.getElementById("copy-site-card");
       if (!btn || btn.dataset.bound) return;
       btn.dataset.bound = "1";
       btn.addEventListener("click", async () => {
-        const text = JSON.stringify(siteInfo, null, 2);
+        const text = btn.dataset.siteInfo || "";
         try {
           await navigator.clipboard.writeText(text);
           btn.textContent = "✓ 已复制到剪贴板";

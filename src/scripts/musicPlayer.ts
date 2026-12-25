@@ -18,6 +18,10 @@ interface RawMetingItem {
   lrc?: string;
 }
 
+interface MusicPlayerHandle {
+  bindNavbarTrigger: () => void;
+}
+
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
   const m = Math.floor(sec / 60);
@@ -72,437 +76,149 @@ function parseMetingJson(rawText: string): RawMetingItem[] {
   return Array.isArray(parsed) ? (parsed as RawMetingItem[]) : [];
 }
 
-class AnimasomniPlayer {
-  private root: HTMLElement;
-  private audio: HTMLAudioElement;
-  private tracks: MusicTrack[] = [...musicConfig.local.playlist];
-  private currentIndex = 0;
-  private playMode: PlayMode = musicConfig.playMode;
-  private showLyrics = musicConfig.showLyrics;
-  private isOpen = false;
+function isSafeMediaUrl(url: string): boolean {
+  return /^(https?:\/\/|\/(?!\/))/i.test(url);
+}
 
-  private apis: string[] = [musicConfig.meting.api, ...musicConfig.meting.fallbackApis];
-  private apiIndex = 0;
-  private loadedRemote = false;
-  private loadingRemote = false;
-  private consecutiveErrors = 0;
-  private usingLocal = true;
-  private loadToken = 0;
-  private erroredToken = -1;
+function createMusicPlayer(root: HTMLElement): MusicPlayerHandle {
+  const audio = new Audio();
+  audio.preload = "none";
+  audio.volume = musicConfig.volume;
 
-  private lyrics: LyricLine[] = [];
-  private activeLyricIdx = -1;
-  private lrcCache = new Map<string, LyricLine[]>();
+  let tracks: MusicTrack[] = [...musicConfig.local.playlist];
+  let currentIndex = 0;
+  let playMode: PlayMode = musicConfig.playMode;
+  let showLyrics = musicConfig.showLyrics;
+  let isOpen = false;
+  let openerEl: HTMLElement | null = null;
+  let activeUrl = "";
 
-  private backdropEl: HTMLElement | null;
-  private capsuleCover: HTMLImageElement | null;
-  private capsuleTitle: HTMLElement | null;
-  private capsuleSub: HTMLElement | null;
-  private panelEl: HTMLElement | null;
-  private panelCover: HTMLImageElement | null;
-  private panelTitle: HTMLElement | null;
-  private panelArtist: HTMLElement | null;
-  private sourceBadge: HTMLElement | null;
-  private curTimeEl: HTMLElement | null;
-  private durTimeEl: HTMLElement | null;
-  private progressBar: HTMLElement | null;
-  private progressTrack: HTMLElement | null;
-  private lrcBox: HTMLElement | null;
-  private listBox: HTMLElement | null;
-  private countBadge: HTMLElement | null;
-  private modeBtn: HTMLButtonElement | null;
-  private volInput: HTMLInputElement | null;
-  private muteBtn: HTMLButtonElement | null;
-  private playBtns: HTMLButtonElement[];
+  const apis: string[] = [musicConfig.meting.api, ...musicConfig.meting.fallbackApis];
+  let apiIndex = 0;
+  let loadedRemote = false;
+  let loadingRemote = false;
+  let consecutiveErrors = 0;
+  let usingLocal = true;
+  let loadToken = 0;
+  let erroredToken = -1;
 
-  constructor(root: HTMLElement) {
-    this.root = root;
-    this.audio = new Audio();
-    this.audio.preload = "none";
-    this.audio.volume = musicConfig.volume;
+  let lyrics: LyricLine[] = [];
+  let activeLyricIdx = -1;
+  const lrcCache = new Map<string, LyricLine[]>();
 
-    this.backdropEl = root.querySelector("[data-mp-backdrop]");
-    this.capsuleCover = root.querySelector("[data-mp-capsule-cover]");
-    this.capsuleTitle = root.querySelector("[data-mp-capsule-title]");
-    this.capsuleSub = root.querySelector("[data-mp-capsule-sub]");
-    this.panelEl = root.querySelector("[data-mp-panel]");
-    this.panelCover = root.querySelector("[data-mp-cover]");
-    this.panelTitle = root.querySelector("[data-mp-title]");
-    this.panelArtist = root.querySelector("[data-mp-artist]");
-    this.sourceBadge = root.querySelector("[data-mp-source]");
-    this.curTimeEl = root.querySelector("[data-mp-cur]");
-    this.durTimeEl = root.querySelector("[data-mp-dur]");
-    this.progressBar = root.querySelector("[data-mp-progress]");
-    this.progressTrack = root.querySelector("[data-mp-seek]");
-    this.lrcBox = root.querySelector("[data-mp-lrc]");
-    this.listBox = root.querySelector("[data-mp-list]");
-    this.countBadge = root.querySelector("[data-mp-count]");
-    this.modeBtn = root.querySelector("[data-mp-mode]");
-    this.volInput = root.querySelector("[data-mp-vol]");
-    this.muteBtn = root.querySelector("[data-mp-mute]");
-    this.playBtns = Array.from(root.querySelectorAll("[data-mp-play]"));
+  const q = <T extends HTMLElement = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
+  const backdropEl = q("[data-mp-backdrop]");
+  const capsuleCover = q<HTMLImageElement>("[data-mp-capsule-cover]");
+  const capsuleTitle = q("[data-mp-capsule-title]");
+  const capsuleSub = q("[data-mp-capsule-sub]");
+  const panelEl = q("[data-mp-panel]");
+  const panelCover = q<HTMLImageElement>("[data-mp-cover]");
+  const panelTitle = q("[data-mp-title]");
+  const panelArtist = q("[data-mp-artist]");
+  const sourceBadge = q("[data-mp-source]");
+  const curTimeEl = q("[data-mp-cur]");
+  const durTimeEl = q("[data-mp-dur]");
+  const progressBar = q("[data-mp-progress]");
+  const progressTrack = q("[data-mp-seek]");
+  const lrcBox = q("[data-mp-lrc]");
+  const listBox = q("[data-mp-list]");
+  const countBadge = q("[data-mp-count]");
+  const modeBtn = q<HTMLButtonElement>("[data-mp-mode]");
+  const volInput = q<HTMLInputElement>("[data-mp-vol]");
+  const muteBtn = q<HTMLButtonElement>("[data-mp-mute]");
+  const playBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-mp-play]"));
 
-    if (this.volInput) this.volInput.value = String(Math.round(this.audio.volume * 100));
+  if (volInput) volInput.value = String(Math.round(audio.volume * 100));
 
-    this.bindControls();
-    this.bindAudio();
-    this.bindNavbarTrigger();
-    this.renderTrackInfo();
-    this.renderPlaylist();
-    this.syncModeLabel();
+  const syncSeekAria = (): void => {
+    if (!progressTrack) return;
+    const cur = audio.currentTime || 0;
+    const dur = audio.duration || 0;
+    const pct = dur > 0 ? Math.round((cur / dur) * 100) : 0;
+    progressTrack.setAttribute("aria-valuenow", String(pct));
+    progressTrack.setAttribute("aria-valuetext", `${formatTime(cur)} / ${formatTime(dur)}`);
+  };
 
-    if (musicConfig.mode === "meting") {
-      void this.loadRemotePlaylist(0);
-    }
-  }
-
-  /** Re-bind the navbar trigger across Astro page transitions (Header is re-rendered per route). */
-  public bindNavbarTrigger(): void {
-    const navBtn = document.getElementById("nav-music-trigger");
-    if (!navBtn) return;
-    navBtn.classList.toggle("is-playing", !this.audio.paused);
-    navBtn.classList.toggle("is-open", this.isOpen);
-    const label = navBtn.querySelector("[data-nav-music-label]");
-    if (label) {
-      label.textContent = !this.audio.paused
-        ? this.tracks[this.currentIndex]?.name.slice(0, 8) || "播放中"
-        : this.loadedRemote
-          ? `歌单 · ${this.tracks.length}`
-          : "音乐";
-    }
-    if (navBtn.dataset.musicBound) return;
-    navBtn.dataset.musicBound = "1";
-    navBtn.addEventListener("click", () => {
-      this.setPanelOpen(!this.isOpen);
-    });
-  }
-
-  private async loadRemotePlaylist(startApiIdx: number): Promise<boolean> {
-    if (this.loadingRemote || musicConfig.mode !== "meting") return false;
-    this.loadingRemote = true;
-
-    for (let idx = startApiIdx; idx < this.apis.length; idx++) {
-      try {
-        const res = await fetchWithTimeout(buildMetingUrl(this.apis[idx]), 6500);
-        if (!res.ok) continue;
-        const text = await res.text();
-        const json = parseMetingJson(text);
-        if (!json.length) continue;
-
-        const parsed: MusicTrack[] = json
-          .filter((item) => Boolean(item.url))
-          .map((item) => ({
-            name: item.title || item.name || "未知歌曲",
-            artist: item.author || item.artist || "未知歌手",
-            url: (item.url || "").replace(/^http:\/\//i, "https://"),
-            cover: (item.pic || item.cover || musicConfig.local.playlist[0]?.cover || "/favicon.svg")
-              .replace(/^http:\/\//i, "https://"),
-            lrc: (item.lrc || "").replace(/^http:\/\//i, "https://"),
-          }));
-
-        if (parsed.length > 0) {
-          const wasPlaying = !this.audio.paused;
-          this.apiIndex = idx;
-          this.tracks = parsed;
-          this.loadedRemote = true;
-          this.usingLocal = false;
-          this.consecutiveErrors = 0;
-
-          if (!wasPlaying) {
-            this.currentIndex = Math.min(this.currentIndex, parsed.length - 1);
-            this.renderTrackInfo();
-          }
-          if (this.sourceBadge) {
-            this.sourceBadge.textContent = `网易云 · ${parsed.length} 首`;
-          }
-          this.renderPlaylist();
-          this.bindNavbarTrigger();
-          this.loadingRemote = false;
-          return true;
-        }
-      } catch {
-        // Try next Meting fallback endpoint
-      }
-    }
-
-    this.loadingRemote = false;
-    if (!this.loadedRemote && this.sourceBadge) {
-      this.sourceBadge.textContent = "本地音源";
-    }
-    return false;
-  }
-
-  private bindControls(): void {
-    this.playBtns.forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.togglePlay();
-      });
-    });
-
-    this.root.querySelectorAll("[data-mp-expand]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.setPanelOpen(!this.isOpen);
-      });
-    });
-
-    this.root.querySelector("[data-mp-close]")?.addEventListener("click", () => {
-      this.setPanelOpen(false);
-    });
-
-    this.backdropEl?.addEventListener("click", () => {
-      this.setPanelOpen(false);
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.isOpen) {
-        this.setPanelOpen(false);
-      }
-    });
-
-    this.root.querySelector("[data-mp-prev]")?.addEventListener("click", () => {
-      this.step(-1, true);
-    });
-
-    this.root.querySelector("[data-mp-next]")?.addEventListener("click", () => {
-      this.step(1, true);
-    });
-
-    this.modeBtn?.addEventListener("click", () => {
-      const order: PlayMode[] = ["list", "one", "random"];
-      this.playMode = order[(order.indexOf(this.playMode) + 1) % order.length];
-      this.syncModeLabel();
-    });
-
-    this.root.querySelector("[data-mp-lrc-toggle]")?.addEventListener("click", (e) => {
-      this.showLyrics = !this.showLyrics;
-      (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(this.showLyrics));
-      if (this.lrcBox) this.lrcBox.hidden = !this.showLyrics;
-    });
-
-    this.progressTrack?.addEventListener("click", (e) => {
-      if (!this.audio.duration || !this.progressTrack) return;
-      const rect = this.progressTrack.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      this.audio.currentTime = ratio * this.audio.duration;
-    });
-
-    this.volInput?.addEventListener("input", () => {
-      if (!this.volInput) return;
-      const v = Number(this.volInput.value) / 100;
-      this.audio.volume = Math.max(0, Math.min(1, v));
-      this.audio.muted = v === 0;
-      this.syncMuteUI();
-    });
-
-    this.muteBtn?.addEventListener("click", () => {
-      this.audio.muted = !this.audio.muted;
-      this.syncMuteUI();
-    });
-  }
-
-  private bindAudio(): void {
-    this.audio.addEventListener("playing", () => {
-      this.consecutiveErrors = 0;
-      this.root.classList.add("is-playing");
-      this.syncPlayButtons(true);
-      this.bindNavbarTrigger();
-    });
-
-    this.audio.addEventListener("pause", () => {
-      this.root.classList.remove("is-playing");
-      this.syncPlayButtons(false);
-      this.bindNavbarTrigger();
-    });
-
-    this.audio.addEventListener("loadedmetadata", () => {
-      if (this.durTimeEl) this.durTimeEl.textContent = formatTime(this.audio.duration);
-    });
-
-    this.audio.addEventListener("timeupdate", () => {
-      const cur = this.audio.currentTime;
-      const dur = this.audio.duration;
-      if (this.curTimeEl) this.curTimeEl.textContent = formatTime(cur);
-      if (this.progressBar && dur > 0) {
-        this.progressBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-      }
-      this.syncLyrics(cur);
-    });
-
-    this.audio.addEventListener("ended", () => {
-      if (this.playMode === "one") {
-        this.audio.currentTime = 0;
-        void this.audio.play().catch(() => {});
-      } else {
-        this.step(1, true);
-      }
-    });
-
-    this.audio.addEventListener("error", () => {
-      void this.handlePlaybackError(this.loadToken);
-    });
-  }
-
-  private async handlePlaybackError(token: number): Promise<void> {
-    if (token !== this.loadToken || this.erroredToken === token) return;
-    this.erroredToken = token;
-    this.consecutiveErrors++;
-
-    if (!this.usingLocal && this.consecutiveErrors <= 2 && this.tracks.length > 1) {
-      if (this.capsuleSub) this.capsuleSub.textContent = "该曲目不可播，自动切换下一首…";
-      this.step(1, true);
-      return;
-    }
-
-    if (!this.usingLocal && this.apiIndex + 1 < this.apis.length) {
-      if (this.sourceBadge) this.sourceBadge.textContent = "切换备用音源…";
-      const ok = await this.loadRemotePlaylist(this.apiIndex + 1);
-      if (ok) {
-        this.loadAndPlay(0);
-        return;
-      }
-    }
-
-    if (!this.usingLocal && musicConfig.local.playlist.length > 0) {
-      this.usingLocal = true;
-      this.tracks = [...musicConfig.local.playlist];
-      this.currentIndex = 0;
-      this.consecutiveErrors = 0;
-      if (this.sourceBadge) this.sourceBadge.textContent = "本地兜底";
-      this.renderPlaylist();
-      this.loadAndPlay(0);
-    } else {
-      this.root.classList.remove("is-playing");
-      this.syncPlayButtons(false);
-      this.bindNavbarTrigger();
-      if (this.capsuleSub) this.capsuleSub.textContent = "音频加载失败，请重试";
-    }
-  }
-
-  public setPanelOpen(open: boolean): void {
-    this.isOpen = open;
-    if (this.panelEl) this.panelEl.hidden = !open;
-    if (this.backdropEl) this.backdropEl.hidden = !open;
-    this.root.classList.toggle("is-expanded", open);
-    this.bindNavbarTrigger();
-    if (open && !this.loadedRemote) {
-      void this.loadRemotePlaylist(0);
-    }
-  }
-
-  private syncPlayButtons(playing: boolean): void {
-    this.playBtns.forEach((btn) => {
+  const syncPlayButtons = (playing: boolean): void => {
+    playBtns.forEach((btn) => {
       btn.setAttribute("aria-label", playing ? "暂停音乐" : "播放音乐");
       btn.dataset.playing = String(playing);
     });
-  }
+  };
 
-  private syncMuteUI(): void {
-    if (this.muteBtn) {
-      this.muteBtn.setAttribute("aria-pressed", String(this.audio.muted));
-    }
-  }
+  const syncMuteUI = (): void => {
+    muteBtn?.setAttribute("aria-pressed", String(audio.muted));
+  };
 
-  private syncModeLabel(): void {
-    if (!this.modeBtn) return;
+  const syncModeLabel = (): void => {
+    if (!modeBtn) return;
     const labels: Record<PlayMode, string> = {
       list: "列表循环",
       one: "单曲循环",
       random: "随机播放",
     };
-    this.modeBtn.textContent = labels[this.playMode];
-  }
+    modeBtn.textContent = labels[playMode];
+  };
 
-  private togglePlay(): void {
-    if (!this.audio.src) {
-      this.loadAndPlay(this.currentIndex);
-      return;
+  /** Re-bind the navbar trigger across Astro page transitions (Header is re-rendered per route). */
+  const bindNavbarTrigger = (): void => {
+    const navBtn = document.getElementById("nav-music-trigger");
+    if (!navBtn) return;
+    navBtn.classList.toggle("is-playing", !audio.paused);
+    navBtn.classList.toggle("is-open", isOpen);
+    navBtn.setAttribute("aria-expanded", String(isOpen));
+    const label = navBtn.querySelector("[data-nav-music-label]");
+    if (label) {
+      const playingName = panelTitle?.textContent || tracks[currentIndex]?.name || "播放中";
+      label.textContent = !audio.paused
+        ? playingName.slice(0, 8)
+        : loadedRemote
+          ? `歌单 · ${tracks.length}`
+          : "音乐";
     }
-    if (this.audio.paused) {
-      this.audio.play().catch(() => {
-        this.loadAndPlay(this.currentIndex);
-      });
-    } else {
-      this.audio.pause();
-    }
-  }
+    if (navBtn.dataset.musicBound) return;
+    navBtn.dataset.musicBound = "1";
+    navBtn.addEventListener("click", () => setPanelOpen(!isOpen));
+  };
 
-  private step(delta: number, autoplay: boolean): void {
-    if (!this.tracks.length) return;
-    if (this.playMode === "random" && this.tracks.length > 1) {
-      let next = this.currentIndex;
-      while (next === this.currentIndex) {
-        next = Math.floor(Math.random() * this.tracks.length);
-      }
-      this.currentIndex = next;
-    } else {
-      this.currentIndex = (this.currentIndex + delta + this.tracks.length) % this.tracks.length;
-    }
-    if (autoplay) {
-      this.loadAndPlay(this.currentIndex);
-    } else {
-      this.renderTrackInfo();
-      this.highlightActiveItem();
-    }
-  }
-
-  private loadAndPlay(index: number): void {
-    const track = this.tracks[index];
+  const renderTrackInfo = (): void => {
+    const track = tracks[currentIndex];
     if (!track) return;
-    const token = ++this.loadToken;
-    this.currentIndex = index;
-    this.renderTrackInfo();
-    this.highlightActiveItem();
-
-    if (this.progressBar) this.progressBar.style.width = "0%";
-    if (this.curTimeEl) this.curTimeEl.textContent = "0:00";
-    if (this.durTimeEl) this.durTimeEl.textContent = "0:00";
-    if (this.capsuleSub) this.capsuleSub.textContent = "正在缓冲音源…";
-
-    this.audio.src = track.url;
-    this.audio.load();
-    void this.loadLyrics(track);
-
-    const playPromise = this.audio.play();
-    if (playPromise) {
-      playPromise.catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        if (err instanceof DOMException && err.name === "NotAllowedError") {
-          if (this.capsuleSub) this.capsuleSub.textContent = "请再次点击播放";
-          return;
-        }
-        void this.handlePlaybackError(token);
-      });
-    }
-  }
-
-  private renderTrackInfo(): void {
-    const track = this.tracks[this.currentIndex];
-    if (!track) return;
-    if (this.capsuleTitle) this.capsuleTitle.textContent = track.name;
-    if (this.capsuleSub) this.capsuleSub.textContent = track.artist;
-    if (this.panelTitle) this.panelTitle.textContent = track.name;
-    if (this.panelArtist) this.panelArtist.textContent = track.artist;
+    if (capsuleTitle) capsuleTitle.textContent = track.name;
+    if (capsuleSub) capsuleSub.textContent = track.artist;
+    if (panelTitle) panelTitle.textContent = track.name;
+    if (panelArtist) panelArtist.textContent = track.artist;
 
     const coverSrc = track.cover || "/favicon.svg";
-    if (this.capsuleCover && this.capsuleCover.src !== coverSrc) {
-      this.capsuleCover.src = coverSrc;
-    }
-    if (this.panelCover && this.panelCover.src !== coverSrc) {
-      this.panelCover.src = coverSrc;
-    }
-  }
+    if (capsuleCover && capsuleCover.src !== coverSrc) capsuleCover.src = coverSrc;
+    if (panelCover && panelCover.src !== coverSrc) panelCover.src = coverSrc;
+  };
 
-  private renderPlaylist(): void {
-    if (this.countBadge) {
-      this.countBadge.textContent = `${this.tracks.length} 首`;
-    }
-    if (!this.listBox) return;
-    this.listBox.innerHTML = "";
-    this.tracks.forEach((t, idx) => {
+  const highlightActiveItem = (): void => {
+    if (!listBox) return;
+    listBox.querySelectorAll<HTMLElement>(".mp-track-item").forEach((el) => {
+      const active = Number(el.dataset.trackIdx) === currentIndex;
+      el.classList.toggle("is-active", active);
+      if (active) el.setAttribute("aria-current", "true");
+      else el.removeAttribute("aria-current");
+      if (active && isOpen) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const targetTop = Math.max(0, el.offsetTop - listBox.clientHeight / 2 + el.clientHeight / 2);
+        listBox.scrollTo({ top: targetTop, behavior: reduced ? "auto" : "smooth" });
+      }
+    });
+  };
+
+  const renderPlaylist = (): void => {
+    if (countBadge) countBadge.textContent = `${tracks.length} 首`;
+    if (!listBox) return;
+    listBox.innerHTML = "";
+    tracks.forEach((t, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `mp-track-item${idx === this.currentIndex ? " is-active" : ""}`;
+      const isCur = idx === currentIndex;
+      btn.className = `mp-track-item${isCur ? " is-active" : ""}`;
+      if (isCur) btn.setAttribute("aria-current", "true");
       btn.dataset.trackIdx = String(idx);
       btn.innerHTML = `
         <span class="mp-track-no">${String(idx + 1).padStart(2, "0")}</span>
@@ -520,38 +236,45 @@ class AnimasomniPlayer {
       if (strong) strong.textContent = t.name;
       if (small) small.textContent = t.artist;
       btn.addEventListener("click", () => {
-        this.consecutiveErrors = 0;
-        this.loadAndPlay(idx);
+        consecutiveErrors = 0;
+        loadAndPlay(idx);
       });
-      this.listBox?.appendChild(btn);
+      listBox.appendChild(btn);
     });
-  }
+  };
 
-  private highlightActiveItem(): void {
-    if (!this.listBox) return;
-    this.listBox.querySelectorAll<HTMLElement>(".mp-track-item").forEach((el) => {
-      const active = Number(el.dataset.trackIdx) === this.currentIndex;
-      el.classList.toggle("is-active", active);
-      if (active && this.isOpen) {
-        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
+  const applyLyrics = (lines: LyricLine[]): void => {
+    lyrics = lines;
+    activeLyricIdx = -1;
+    if (!lrcBox) return;
+    if (!lines.length) {
+      lrcBox.innerHTML = `<div class="mp-lrc-empty">纯音乐 / 暂无歌词</div>`;
+      return;
+    }
+    lrcBox.innerHTML = "";
+    lines.forEach((line, idx) => {
+      const p = document.createElement("p");
+      p.className = "mp-lrc-line";
+      p.dataset.lrcIdx = String(idx);
+      p.textContent = line.text;
+      lrcBox.appendChild(p);
     });
-  }
+  };
 
-  private async loadLyrics(track: MusicTrack): Promise<void> {
-    this.lyrics = [];
-    this.activeLyricIdx = -1;
-    if (!this.lrcBox) return;
-    this.lrcBox.innerHTML = `<div class="mp-lrc-empty">正在加载歌词…</div>`;
+  const loadLyrics = async (track: MusicTrack): Promise<void> => {
+    lyrics = [];
+    activeLyricIdx = -1;
+    if (!lrcBox) return;
+    lrcBox.innerHTML = `<div class="mp-lrc-empty">正在加载歌词…</div>`;
 
     if (!track.lrc) {
-      this.lrcBox.innerHTML = `<div class="mp-lrc-empty">纯音乐 / 暂无歌词</div>`;
+      lrcBox.innerHTML = `<div class="mp-lrc-empty">纯音乐 / 暂无歌词</div>`;
       return;
     }
 
-    const cached = this.lrcCache.get(track.lrc);
+    const cached = lrcCache.get(track.lrc);
     if (cached) {
-      this.applyLyrics(cached);
+      applyLyrics(cached);
       return;
     }
 
@@ -563,66 +286,382 @@ class AnimasomniPlayer {
         rawText = await res.text();
       }
       const parsed = parseLrc(rawText);
-      this.lrcCache.set(track.lrc, parsed);
-      if (this.tracks[this.currentIndex]?.url === track.url) {
-        this.applyLyrics(parsed);
-      }
+      lrcCache.set(track.lrc, parsed);
+      if (tracks[currentIndex]?.url === track.url) applyLyrics(parsed);
     } catch {
-      if (this.lrcBox) {
-        this.lrcBox.innerHTML = `<div class="mp-lrc-empty">暂无歌词</div>`;
-      }
+      lrcBox.innerHTML = `<div class="mp-lrc-empty">暂无歌词</div>`;
     }
-  }
+  };
 
-  private applyLyrics(lines: LyricLine[]): void {
-    this.lyrics = lines;
-    this.activeLyricIdx = -1;
-    if (!this.lrcBox) return;
-    if (!lines.length) {
-      this.lrcBox.innerHTML = `<div class="mp-lrc-empty">纯音乐 / 暂无歌词</div>`;
-      return;
-    }
-    this.lrcBox.innerHTML = "";
-    lines.forEach((line, idx) => {
-      const p = document.createElement("p");
-      p.className = "mp-lrc-line";
-      p.dataset.lrcIdx = String(idx);
-      p.textContent = line.text;
-      this.lrcBox?.appendChild(p);
-    });
-  }
-
-  private syncLyrics(currentTime: number): void {
-    if (!this.lyrics.length) return;
+  const syncLyrics = (currentTime: number): void => {
+    if (!lyrics.length) return;
     let idx = -1;
-    for (let i = 0; i < this.lyrics.length; i++) {
-      if (currentTime >= this.lyrics[i].time) idx = i;
+    for (let i = 0; i < lyrics.length; i++) {
+      if (currentTime >= lyrics[i].time) idx = i;
       else break;
     }
-    if (idx === this.activeLyricIdx || idx < 0) return;
-    this.activeLyricIdx = idx;
+    if (idx === activeLyricIdx || idx < 0) return;
+    activeLyricIdx = idx;
 
-    const currentLine = this.lyrics[idx];
-    if (this.capsuleSub && !this.audio.paused) {
-      this.capsuleSub.textContent = currentLine.text;
-    }
+    const currentLine = lyrics[idx];
+    if (capsuleSub && !audio.paused) capsuleSub.textContent = currentLine.text;
 
-    if (this.lrcBox && !this.lrcBox.hidden) {
-      const nodes = this.lrcBox.querySelectorAll<HTMLElement>(".mp-lrc-line");
+    if (lrcBox && !lrcBox.hidden) {
+      const nodes = lrcBox.querySelectorAll<HTMLElement>(".mp-lrc-line");
       nodes.forEach((n, i) => {
         const active = i === idx;
         n.classList.toggle("is-active", active);
-        if (active) {
-          n.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (active && isOpen) {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const targetTop = Math.max(0, n.offsetTop - lrcBox.clientHeight / 2 + n.clientHeight / 2);
+          lrcBox.scrollTo({ top: targetTop, behavior: reduced ? "auto" : "smooth" });
         }
       });
     }
+  };
+
+  const loadRemotePlaylist = async (startApiIdx: number): Promise<boolean> => {
+    if (loadingRemote || musicConfig.mode !== "meting") return false;
+    loadingRemote = true;
+
+    for (let idx = startApiIdx; idx < apis.length; idx++) {
+      try {
+        const res = await fetchWithTimeout(buildMetingUrl(apis[idx]), 6500);
+        if (!res.ok) continue;
+        const text = await res.text();
+        const json = parseMetingJson(text);
+        if (!json.length) continue;
+
+        const parsed: MusicTrack[] = json
+          .map((item) => {
+            const url = (item.url || "").trim().replace(/^http:\/\//i, "https://");
+            const rawCover = (item.pic || item.cover || "").trim().replace(/^http:\/\//i, "https://");
+            const rawLrc = (item.lrc || "").trim().replace(/^http:\/\//i, "https://");
+            return {
+              name: item.title || item.name || "未知歌曲",
+              artist: item.author || item.artist || "未知歌手",
+              url,
+              cover: isSafeMediaUrl(rawCover)
+                ? rawCover
+                : musicConfig.local.playlist[0]?.cover || "/favicon.svg",
+              lrc: isSafeMediaUrl(rawLrc) ? rawLrc : "",
+            };
+          })
+          .filter((t) => isSafeMediaUrl(t.url));
+
+        if (parsed.length > 0) {
+          const wasPlaying = !audio.paused;
+          apiIndex = idx;
+          tracks = parsed;
+          loadedRemote = true;
+          usingLocal = false;
+          consecutiveErrors = 0;
+
+          if (!wasPlaying) {
+            currentIndex = Math.min(currentIndex, parsed.length - 1);
+            activeUrl = parsed[currentIndex]?.url || "";
+            renderTrackInfo();
+          } else {
+            currentIndex = parsed.findIndex((t) => t.url === activeUrl);
+          }
+          if (sourceBadge) sourceBadge.textContent = `网易云 · ${parsed.length} 首`;
+          renderPlaylist();
+          bindNavbarTrigger();
+          loadingRemote = false;
+          return true;
+        }
+      } catch {
+        // Try next Meting fallback endpoint
+      }
+    }
+
+    loadingRemote = false;
+    if (!loadedRemote && sourceBadge) sourceBadge.textContent = "本地音源";
+    return false;
+  };
+
+  const handlePlaybackError = async (token: number): Promise<void> => {
+    if (token !== loadToken || erroredToken === token) return;
+    erroredToken = token;
+    consecutiveErrors++;
+
+    if (!usingLocal && consecutiveErrors <= 2 && tracks.length > 1) {
+      if (capsuleSub) capsuleSub.textContent = "该曲目不可播，自动切换下一首…";
+      step(1, true);
+      return;
+    }
+
+    if (!usingLocal && apiIndex + 1 < apis.length) {
+      if (sourceBadge) sourceBadge.textContent = "切换备用音源…";
+      const ok = await loadRemotePlaylist(apiIndex + 1);
+      if (ok) {
+        loadAndPlay(0);
+        return;
+      }
+    }
+
+    if (!usingLocal && musicConfig.local.playlist.length > 0) {
+      usingLocal = true;
+      tracks = [...musicConfig.local.playlist];
+      currentIndex = 0;
+      consecutiveErrors = 0;
+      if (sourceBadge) sourceBadge.textContent = "本地兜底";
+      renderPlaylist();
+      loadAndPlay(0);
+    } else {
+      root.classList.remove("is-playing");
+      syncPlayButtons(false);
+      bindNavbarTrigger();
+      if (capsuleSub) capsuleSub.textContent = "音频加载失败，请重试";
+    }
+  };
+
+  const loadAndPlay = (index: number): void => {
+    const track = tracks[index];
+    if (!track) return;
+    const token = ++loadToken;
+    currentIndex = index;
+    activeUrl = track.url;
+    renderTrackInfo();
+    highlightActiveItem();
+
+    if (progressBar) progressBar.style.width = "0%";
+    if (curTimeEl) curTimeEl.textContent = "0:00";
+    if (durTimeEl) durTimeEl.textContent = "0:00";
+    if (capsuleSub) capsuleSub.textContent = "正在缓冲音源…";
+
+    audio.src = track.url;
+    audio.load();
+    void loadLyrics(track);
+
+    const playPromise = audio.play();
+    if (playPromise) {
+      playPromise.catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (err instanceof DOMException && err.name === "NotAllowedError") {
+          if (capsuleSub) capsuleSub.textContent = "请再次点击播放";
+          return;
+        }
+        void handlePlaybackError(token);
+      });
+    }
+  };
+
+  const step = (delta: number, autoplay: boolean): void => {
+    if (!tracks.length) return;
+    const base = currentIndex < 0 ? 0 : currentIndex;
+    if (playMode === "random" && tracks.length > 1) {
+      let next = base;
+      while (next === base) next = Math.floor(Math.random() * tracks.length);
+      currentIndex = next;
+    } else {
+      currentIndex = (base + delta + tracks.length) % tracks.length;
+    }
+    if (autoplay) {
+      loadAndPlay(currentIndex);
+    } else {
+      renderTrackInfo();
+      highlightActiveItem();
+    }
+  };
+
+  const togglePlay = (): void => {
+    if (!audio.src) {
+      loadAndPlay(Math.max(0, currentIndex));
+      return;
+    }
+    if (audio.paused) {
+      audio.play().catch(() => loadAndPlay(Math.max(0, currentIndex)));
+    } else {
+      audio.pause();
+    }
+  };
+
+  const setPanelOpen = (open: boolean): void => {
+    const focusInPanel = Boolean(
+      panelEl && document.activeElement && panelEl.contains(document.activeElement)
+    );
+    if (open) {
+      if (document.activeElement instanceof HTMLElement && !panelEl?.contains(document.activeElement)) {
+        openerEl = document.activeElement;
+      }
+      document.documentElement.classList.remove("menu-open");
+      const menuBtn = document.getElementById("menu-toggle");
+      if (menuBtn) {
+        menuBtn.setAttribute("aria-expanded", "false");
+        menuBtn.setAttribute("aria-label", "打开导航菜单");
+      }
+    }
+    isOpen = open;
+    if (panelEl) panelEl.hidden = !open;
+    if (backdropEl) backdropEl.hidden = !open;
+    root.classList.toggle("is-expanded", open);
+    root.querySelectorAll<HTMLElement>("[data-mp-expand]").forEach((btn) => {
+      btn.setAttribute("aria-expanded", String(open));
+    });
+    bindNavbarTrigger();
+    if (open) {
+      if (!loadedRemote) void loadRemotePlaylist(0);
+      panelEl?.querySelector<HTMLElement>("[data-mp-close]")?.focus();
+    } else {
+      const prev = openerEl;
+      openerEl = null;
+      if (prev?.isConnected) {
+        prev.focus();
+      } else if (focusInPanel) {
+        document.getElementById("nav-music-trigger")?.focus();
+      }
+    }
+  };
+
+  playBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePlay();
+    });
+  });
+
+  root.querySelectorAll("[data-mp-expand]").forEach((btn) => {
+    btn.addEventListener("click", () => setPanelOpen(!isOpen));
+  });
+
+  q("[data-mp-close]")?.addEventListener("click", () => setPanelOpen(false));
+  backdropEl?.addEventListener("click", () => setPanelOpen(false));
+
+  document.addEventListener("keydown", (e) => {
+    if (!isOpen || e.defaultPrevented) return;
+    const topDialog = document.querySelector('[role="dialog"]:not([hidden]):not([data-mp-panel])');
+    if (topDialog) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setPanelOpen(false);
+      return;
+    }
+    if (e.key === "Tab" && panelEl) {
+      const focusables = Array.from(
+        panelEl.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null);
+      if (focusables.length) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || !panelEl.contains(active))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (active === last || !panelEl.contains(active))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  });
+
+  q("[data-mp-prev]")?.addEventListener("click", () => step(-1, true));
+  q("[data-mp-next]")?.addEventListener("click", () => step(1, true));
+
+  modeBtn?.addEventListener("click", () => {
+    const order: PlayMode[] = ["list", "one", "random"];
+    playMode = order[(order.indexOf(playMode) + 1) % order.length];
+    syncModeLabel();
+  });
+
+  q("[data-mp-lrc-toggle]")?.addEventListener("click", (e) => {
+    showLyrics = !showLyrics;
+    (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(showLyrics));
+    if (lrcBox) lrcBox.hidden = !showLyrics;
+  });
+
+  progressTrack?.addEventListener("click", (e) => {
+    if (!audio.duration || !progressTrack) return;
+    const rect = progressTrack.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    audio.currentTime = ratio * audio.duration;
+  });
+
+  progressTrack?.addEventListener("keydown", (e) => {
+    const dur = audio.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    let next = audio.currentTime;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") next = Math.min(dur, next + 5);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = Math.max(0, next - 5);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = dur;
+    else return;
+    e.preventDefault();
+    audio.currentTime = next;
+  });
+
+  volInput?.addEventListener("input", () => {
+    if (!volInput) return;
+    const v = Number(volInput.value) / 100;
+    audio.volume = Math.max(0, Math.min(1, v));
+    audio.muted = v === 0;
+    syncMuteUI();
+  });
+
+  muteBtn?.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    syncMuteUI();
+  });
+
+  audio.addEventListener("playing", () => {
+    consecutiveErrors = 0;
+    root.classList.add("is-playing");
+    syncPlayButtons(true);
+    bindNavbarTrigger();
+  });
+
+  audio.addEventListener("pause", () => {
+    root.classList.remove("is-playing");
+    syncPlayButtons(false);
+    bindNavbarTrigger();
+  });
+
+  audio.addEventListener("loadedmetadata", () => {
+    if (durTimeEl) durTimeEl.textContent = formatTime(audio.duration);
+    syncSeekAria();
+  });
+
+  audio.addEventListener("timeupdate", () => {
+    const cur = audio.currentTime;
+    const dur = audio.duration;
+    if (curTimeEl) curTimeEl.textContent = formatTime(cur);
+    if (progressBar && dur > 0) progressBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+    syncSeekAria();
+    syncLyrics(cur);
+  });
+
+  audio.addEventListener("ended", () => {
+    if (playMode === "one") {
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    } else {
+      step(1, true);
+    }
+  });
+
+  audio.addEventListener("error", () => {
+    void handlePlaybackError(loadToken);
+  });
+
+  bindNavbarTrigger();
+  renderTrackInfo();
+  renderPlaylist();
+  syncModeLabel();
+  syncMuteUI();
+
+  if (musicConfig.mode === "meting") {
+    void loadRemotePlaylist(0);
   }
+
+  return { bindNavbarTrigger };
 }
 
 declare global {
   interface Window {
-    __animasomniPlayer?: AnimasomniPlayer;
+    __animasomniPlayer?: MusicPlayerHandle;
   }
 }
 
@@ -633,5 +672,5 @@ export function initMusicPlayer(): void {
     window.__animasomniPlayer.bindNavbarTrigger();
     return;
   }
-  window.__animasomniPlayer = new AnimasomniPlayer(root);
+  window.__animasomniPlayer = createMusicPlayer(root);
 }

@@ -8,10 +8,14 @@ export const GET: APIRoute = async () => {
   const payload = posts.map((post) => {
     const plain = (post.entry.body ?? "")
       .replace(/```[\s\S]*?```/g, " ")
-      .replace(/[#>*_~`[\]()|]/g, " ")
+      .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*_~`|]/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 1200);
+      .slice(0, 8000);
 
     return {
       title: post.entry.data.title,

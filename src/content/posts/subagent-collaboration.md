@@ -23,17 +23,120 @@ author: "animasomni"
 5. **测试**：专门唱反调，补边界用例、验证失败路径和回归风险，不听执行者口头保证“应该没问题”。
 6. **Code Review**：独立看 diff，盯住两类问题——**逻辑漏洞**和**越界/脏乱改动**，守住合并前的最后一道门。
 
-一条完整任务的流转基本固定为：
+一条完整任务的「想 → 定 → 写 → 查」流水线与打回反馈回路如下：
 
-```text
-需求输入
-  └─▶ 组长（拆任务、排优先级）
-        └─▶ 技术负责人（定方案、划目录与文件边界）
-              ├─▶ 前端（界面与交互实现）
-              └─▶ 后端（核心逻辑与数据实现）
-                    └─▶ 测试（边界校验与回归验证）
-                          └─▶ Code Review（查逻辑、控 diff、守架构）
-```
+<figure class="arch-diagram">
+  <svg viewBox="0 0 940 500" role="img" aria-label="六角色 Subagent 协作流水线图：组长、技术负责人、前端与后端并行、测试与 Code Review 的想、定、写、查闭环及打回反馈回路" font-family="system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', sans-serif">
+    <defs>
+      <pattern id="sa6-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1" fill="var(--diag-grid, rgba(167, 139, 250, 0.09))" />
+      </pattern>
+      <marker id="sa6-arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--cyan, #38f6ff)" />
+      </marker>
+      <marker id="sa6-arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--violet, #a78bfa)" />
+      </marker>
+      <marker id="sa6-arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--gold, #fbbf24)" />
+      </marker>
+      <marker id="sa6-arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--rose, #f43f8e)" />
+      </marker>
+    </defs>
+    <rect x="1" y="1" width="938" height="498" rx="16" fill="var(--surface-solid, #0a0c16)" stroke="var(--line, rgba(167, 139, 250, 0.22))" />
+    <rect x="1" y="1" width="938" height="498" rx="16" fill="url(#sa6-grid)" />
+    <text x="28" y="36" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">六角色 Subagent 协作流水线 · 「想 → 定 → 写 → 查」闭环</text>
+    <text x="912" y="36" text-anchor="end" fill="var(--muted, #939db8)" font-size="11">最小上下文交接 · 禁止乐观模型自验</text>
+    <g font-size="11.5" font-weight="600">
+      <rect x="28" y="58" width="186" height="32" rx="9" fill="var(--diag-cyan-bg, rgba(56, 246, 255, 0.1))" stroke="var(--cyan, #38f6ff)" stroke-opacity="0.65" />
+      <text x="121" y="78" text-anchor="middle" fill="var(--cyan, #38f6ff)">01 · 想 · 拆解指挥</text>
+      <rect x="242" y="58" width="192" height="32" rx="9" fill="var(--diag-violet-bg, rgba(167, 139, 250, 0.11))" stroke="var(--violet, #a78bfa)" stroke-opacity="0.65" />
+      <text x="338" y="78" text-anchor="middle" fill="var(--violet, #a78bfa)">02 · 定 · 方案边界</text>
+      <rect x="462" y="58" width="212" height="32" rx="9" fill="var(--diag-gold-bg, rgba(251, 191, 36, 0.1))" stroke="var(--gold, #fbbf24)" stroke-opacity="0.65" />
+      <text x="568" y="78" text-anchor="middle" fill="var(--gold, #fbbf24)">03 · 写 · 前后端并行</text>
+      <rect x="702" y="58" width="210" height="32" rx="9" fill="var(--diag-rose-bg, rgba(244, 63, 142, 0.1))" stroke="var(--rose, #f43f8e)" stroke-opacity="0.65" />
+      <text x="807" y="78" text-anchor="middle" fill="var(--rose, #f43f8e)">04 · 查 · 测试与审查</text>
+    </g>
+    <g fill="none" stroke="var(--line, rgba(167, 139, 250, 0.2))" stroke-dasharray="4 3">
+      <rect x="28" y="98" width="186" height="290" rx="12" />
+      <rect x="242" y="98" width="192" height="290" rx="12" />
+      <rect x="462" y="98" width="212" height="290" rx="12" />
+      <rect x="702" y="98" width="210" height="290" rx="12" />
+    </g>
+    <g>
+      <rect x="40" y="112" width="162" height="38" rx="10" fill="var(--diag-card, #0f1322)" stroke="var(--line-strong, rgba(56, 246, 255, 0.52))" />
+      <text x="121" y="135" text-anchor="middle" fill="var(--ink, #f3f6fc)" font-size="12" font-weight="600">原始需求输入</text>
+      <path d="M 121 150 L 121 173" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.5" marker-end="url(#sa6-arr-cyan)" />
+      <rect x="40" y="178" width="162" height="132" rx="12" fill="var(--diag-cyan-bg, rgba(56, 246, 255, 0.1))" stroke="var(--cyan, #38f6ff)" stroke-width="1.4" />
+      <text x="52" y="198" fill="var(--cyan, #38f6ff)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 01</text>
+      <text x="52" y="219" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">组长</text>
+      <text x="52" y="238" fill="var(--cyan, #38f6ff)" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gemini-4-neon</text>
+      <text x="52" y="261" fill="var(--muted, #939db8)" font-size="10.5">• 接住模糊需求</text>
+      <text x="52" y="279" fill="var(--muted, #939db8)" font-size="10.5">• 拆结构化任务单</text>
+      <text x="52" y="297" fill="var(--muted, #939db8)" font-size="10.5">• 排优先级与收口</text>
+      <rect x="40" y="336" width="162" height="38" rx="10" fill="var(--diag-card, #0f1322)" stroke="var(--cyan, #38f6ff)" stroke-dasharray="4 3" />
+      <text x="121" y="359" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="11.5" font-weight="600">汇总验收 · 交付</text>
+    </g>
+    <path d="M 202 244 L 249 244" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#sa6-arr-cyan)" />
+    <text x="225" y="236" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="9.5">任务单</text>
+    <g>
+      <rect x="254" y="164" width="168" height="162" rx="12" fill="var(--diag-violet-bg, rgba(167, 139, 250, 0.11))" stroke="var(--violet, #a78bfa)" stroke-width="1.4" />
+      <text x="266" y="184" fill="var(--violet, #a78bfa)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 02</text>
+      <text x="266" y="205" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">技术负责人</text>
+      <text x="266" y="224" fill="var(--violet, #a78bfa)" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gpt-6.3-astra / Claude</text>
+      <text x="266" y="248" fill="var(--muted, #939db8)" font-size="10.5">• 定接口契约与数据边界</text>
+      <text x="266" y="266" fill="var(--muted, #939db8)" font-size="10.5">• 划目录与文件归属</text>
+      <text x="266" y="284" fill="var(--muted, #939db8)" font-size="10.5">• 写死禁止项与验收标准</text>
+      <text x="266" y="302" fill="var(--muted, #939db8)" font-size="10.5">• 框住架构防代码乱扔</text>
+    </g>
+    <path d="M 422 244 L 444 244 Q 450 244 450 238 L 450 176 Q 450 170 456 170 L 469 170" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.6" marker-end="url(#sa6-arr-violet)" />
+    <path d="M 422 244 L 444 244 Q 450 244 450 250 L 450 312 Q 450 318 456 318 L 469 318" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.6" marker-end="url(#sa6-arr-violet)" />
+    <g>
+      <rect x="474" y="112" width="188" height="116" rx="12" fill="var(--diag-gold-bg, rgba(251, 191, 36, 0.1))" stroke="var(--gold, #fbbf24)" stroke-width="1.4" />
+      <text x="486" y="132" fill="var(--gold, #fbbf24)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 03 · 并行</text>
+      <text x="486" y="153" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">前端开发</text>
+      <text x="486" y="172" fill="var(--gold, #fbbf24)" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gemini-4-neon / Claude</text>
+      <text x="486" y="194" fill="var(--muted, #939db8)" font-size="10.5">• 页面布局与交互动效</text>
+      <text x="486" y="212" fill="var(--muted, #939db8)" font-size="10.5">• 视觉细节与组件封装</text>
+      <text x="568" y="247" text-anchor="middle" fill="var(--gold, #fbbf24)" font-size="10">⚡ 按文件边界并行执行</text>
+      <rect x="474" y="260" width="188" height="116" rx="12" fill="var(--diag-gold-bg, rgba(251, 191, 36, 0.1))" stroke="var(--gold, #fbbf24)" stroke-width="1.4" />
+      <text x="486" y="280" fill="var(--gold, #fbbf24)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 04 · 并行</text>
+      <text x="486" y="301" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">后端开发</text>
+      <text x="486" y="320" fill="var(--gold, #fbbf24)" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gpt-6.3 / GLM / DeepSeek</text>
+      <text x="486" y="342" fill="var(--muted, #939db8)" font-size="10.5">• 业务逻辑与并发一致性</text>
+      <text x="486" y="360" fill="var(--muted, #939db8)" font-size="10.5">• 严守 Diff 围栏不越界</text>
+    </g>
+    <path d="M 662 170 L 709 170" fill="none" stroke="var(--gold, #fbbf24)" stroke-width="1.6" marker-end="url(#sa6-arr-gold)" />
+    <path d="M 662 318 L 682 318 Q 688 318 688 312 L 688 184 Q 688 178 694 178 L 709 178" fill="none" stroke="var(--gold, #fbbf24)" stroke-width="1.6" marker-end="url(#sa6-arr-gold)" />
+    <g>
+      <rect x="714" y="112" width="186" height="116" rx="12" fill="var(--diag-rose-bg, rgba(244, 63, 142, 0.1))" stroke="var(--rose, #f43f8e)" stroke-width="1.4" />
+      <text x="726" y="132" fill="var(--rose, #f43f8e)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 05 · 门禁 1</text>
+      <text x="726" y="153" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">测试验证</text>
+      <text x="726" y="172" fill="var(--rose, #f43f8e)" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gpt-6.3-astra / Claude</text>
+      <text x="726" y="194" fill="var(--muted, #939db8)" font-size="10.5">• 唱反调补边界与异常用例</text>
+      <text x="726" y="212" fill="var(--muted, #939db8)" font-size="10.5">• 验证失败路径与回归风险</text>
+      <path d="M 807 228 L 807 255" fill="none" stroke="var(--rose, #f43f8e)" stroke-width="1.6" marker-end="url(#sa6-arr-rose)" />
+      <text x="815" y="246" fill="var(--rose, #f43f8e)" font-size="9.5">通过测试</text>
+      <rect x="714" y="260" width="186" height="116" rx="12" fill="var(--diag-rose-bg, rgba(244, 63, 142, 0.1))" stroke="var(--rose, #f43f8e)" stroke-width="1.4" />
+      <text x="726" y="280" fill="var(--rose, #f43f8e)" font-size="9.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ROLE 06 · 门禁 2</text>
+      <text x="726" y="301" fill="var(--ink, #f3f6fc)" font-size="14.5" font-weight="600">Code Review</text>
+      <text x="726" y="320" fill="var(--rose, #f43f8e)" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">gpt-6.3-astra / Claude</text>
+      <text x="726" y="342" fill="var(--muted, #939db8)" font-size="10.5">• 独立审 diff 查逻辑漏洞</text>
+      <text x="726" y="360" fill="var(--muted, #939db8)" font-size="10.5">• 拦截越界改动与代码乱放</text>
+    </g>
+    <path d="M 780 376 L 780 418 Q 780 424 774 424 L 574 424 Q 568 424 568 418 L 568 381" fill="none" stroke="var(--rose, #f43f8e)" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sa6-arr-rose)" />
+    <path d="M 568 424 L 344 424 Q 338 424 338 418 L 338 331" fill="none" stroke="var(--violet, #a78bfa)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#sa6-arr-violet)" />
+    <rect x="590" y="414" width="178" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--rose, #f43f8e)" stroke-opacity="0.55" />
+    <text x="679" y="428" text-anchor="middle" fill="var(--rose, #f43f8e)" font-size="10">✗ 漏洞/越界 diff → 打回修复</text>
+    <rect x="366" y="414" width="156" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--violet, #a78bfa)" stroke-opacity="0.55" />
+    <text x="444" y="428" text-anchor="middle" fill="var(--violet, #a78bfa)" font-size="10">架构越界 → 复核边界</text>
+    <path d="M 844 376 L 844 456 Q 844 462 838 462 L 127 462 Q 121 462 121 456 L 121 379" fill="none" stroke="var(--cyan, #38f6ff)" stroke-width="1.6" marker-end="url(#sa6-arr-cyan)" />
+    <rect x="355" y="452" width="234" height="20" rx="10" fill="var(--surface-solid, #0a0c16)" stroke="var(--cyan, #38f6ff)" stroke-opacity="0.55" />
+    <text x="472" y="466" text-anchor="middle" fill="var(--cyan, #38f6ff)" font-size="10">✓ 测试与 Review 双通过 → 收口交付</text>
+  </svg>
+  <figcaption>图 1 · 六角色 Subagent 协作流水线：按「想 → 定 → 写 → 查」分工制衡，未过门禁打回修复或复核边界</figcaption>
+</figure>
 
 这样做最大的收益不是“同时开很多个窗口显得热闹”，而是**让不同性格的模型各干各最擅长的活**，把模型本身的短板关进流程约束里。
 

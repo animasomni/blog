@@ -15,6 +15,8 @@ services:
       CORS_ORIGINS: "*"
       # 管理删帖口令（留空则关闭删除接口；建议改成一串随机字符）
       ADMIN_TOKEN: ""
+      # IP 哈希盐值（留空则使用默认值并打印提醒；生产建议改成一串随机字符）
+      IP_SALT: "${IP_SALT:-}"
       # 单 IP 每 10 分钟最多发布 5 条留言
       RATE_LIMIT_MAX: "5"
       RATE_LIMIT_WINDOW_MS: "600000"

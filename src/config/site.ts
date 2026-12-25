@@ -11,7 +11,7 @@ export interface DomainCard {
   sub: string;
   summary: string;
   tags: string[];
-  accent: "cyan" | "violet" | "rose";
+  accent: "cyan" | "violet" | "rose" | "gold";
 }
 
 export interface StackGroup {
@@ -122,6 +122,16 @@ export const siteConfig = {
         "深入 UnionFS 镜像分层、数据卷挂载、自定义桥接网络与 Docker Compose 多服务编排实践。",
       tags: ["Docker", "UnionFS", "Dockerfile", "Compose"],
       accent: "rose",
+    },
+    {
+      code: "领域 04",
+      category: "ai",
+      title: "AI 工程与多 Agent 协作",
+      sub: "四层架构与多角色协同",
+      summary:
+        "拆解 LLM、Agent、MCP 与 Skill 的职责边界，落地六角色 Subagent 协作流水线与编程模型选型实践。",
+      tags: ["Agent", "MCP", "Skill", "Subagent"],
+      accent: "gold",
     },
   ] satisfies DomainCard[],
   stackGroups: [

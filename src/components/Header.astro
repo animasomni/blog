@@ -43,12 +43,15 @@ const isActive = (href: string) => {
 
     <nav id="site-nav" class="nav-pill" aria-label="主导航">
       {
-        siteConfig.nav.map((item) => (
-          <a href={item.href} class:list={{ active: isActive(item.href) }}>
-            <small>{item.index}</small>
-            <span>{item.label}</span>
-          </a>
-        ))
+        siteConfig.nav.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a href={item.href} class:list={{ active }} aria-current={active ? "page" : undefined}>
+              <small>{item.index}</small>
+              <span>{item.label}</span>
+            </a>
+          );
+        })
       }
     </nav>
 
@@ -68,13 +71,7 @@ const isActive = (href: string) => {
         <span class="tool-kbd">⌘K</span>
       </button>
 
-      <button
-        id="nav-music-trigger"
-        class="tool-btn nav-music-btn"
-        type="button"
-        aria-label="打开音乐歌单"
-        title="打开音乐播放器与歌单"
-      >
+      <button id="nav-music-trigger" class="tool-btn nav-music-btn" type="button" aria-label="打开音乐歌单" aria-expanded="false" title="打开音乐播放器与歌单">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" />
         </svg>
@@ -96,13 +93,7 @@ const isActive = (href: string) => {
         <span class="tool-label-desktop">GitHub</span>
       </a>
 
-      <button
-        id="theme-toggle"
-        class="tool-btn"
-        type="button"
-        aria-label="切换明暗主题"
-        title="切换明暗主题"
-      >
+      <button id="theme-toggle" class="tool-btn" type="button" aria-label="切换明暗主题" aria-pressed="false" title="切换明暗主题">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.25" />
           <path d="M8 3a5 5 0 0 1 0 10V3z" fill="currentColor" />
@@ -127,17 +118,24 @@ const isActive = (href: string) => {
 
 <script>
   function syncTools() {
-    const themeLabel = document.querySelector("#theme-toggle [data-theme-label]");
+    const themeBtn = document.getElementById("theme-toggle");
+    const themeLabel = themeBtn?.querySelector("[data-theme-label]");
     const isLight = document.documentElement.dataset.theme === "light";
     if (themeLabel) themeLabel.textContent = isLight ? "亮色" : "暗色";
+    if (themeBtn) {
+      themeBtn.setAttribute("aria-pressed", String(isLight));
+      themeBtn.setAttribute("aria-label", isLight ? "切换到暗色主题" : "切换到亮色主题");
+    }
   }
 
-  function closeDrawer() {
+  function closeDrawer(restoreFocus = false) {
+    const wasOpen = document.documentElement.classList.contains("menu-open");
     document.documentElement.classList.remove("menu-open");
     const menuBtn = document.getElementById("menu-toggle");
     if (menuBtn) {
       menuBtn.setAttribute("aria-expanded", "false");
       menuBtn.setAttribute("aria-label", "打开导航菜单");
+      if (restoreFocus && wasOpen) menuBtn.focus();
     }
   }
 
@@ -151,7 +149,11 @@ const isActive = (href: string) => {
       themeBtn.addEventListener("click", () => {
         const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
         document.documentElement.dataset.theme = next;
-        localStorage.setItem("animasomni-theme", next);
+        try {
+          localStorage.setItem("animasomni-theme", next);
+        } catch {
+          // Ignore restricted storage contexts
+        }
         syncTools();
         window.dispatchEvent(new CustomEvent("animasomni:theme", { detail: next }));
       });
@@ -167,15 +169,24 @@ const isActive = (href: string) => {
       });
     }
 
-    document.querySelectorAll("#site-nav a").forEach((a) => {
-      a.addEventListener("click", closeDrawer);
+    document.querySelectorAll<HTMLAnchorElement>("#site-nav a").forEach((a) => {
+      if (a.dataset.navBound) return;
+      a.dataset.navBound = "1";
+      a.addEventListener("click", () => closeDrawer());
     });
   }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.documentElement.classList.contains("menu-open")) {
-      closeDrawer();
+      closeDrawer(true);
     }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!document.documentElement.classList.contains("menu-open")) return;
+    const target = e.target;
+    if (target instanceof Element && target.closest("#site-nav, #menu-toggle")) return;
+    closeDrawer();
   });
 
   document.addEventListener("astro:page-load", bindHeader);

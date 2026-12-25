@@ -1,9 +1,36 @@
-# 将这段放到你国内服务器域名对应的 Nginx server { ... } 块内
-location /api/guestbook {
+# 将以下片段放到你服务器域名对应的 Nginx server { ... } 块内
+# 注意：Nginx 任一 location 块一旦写了 add_header，就不会继承 server 级的 add_header，
+# 因此带 Cache-Control 或 CSP 的 location 需重复基础安全头。
+
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+# 统一反代 /api/guestbook、/api/posts/ 与 /api/admin/
+# 若本 Nginx 位于更前置的反代/隧道之后，可按需在 server 块启用 set_real_ip_from + real_ip_header X-Forwarded-For;
+# 宿主机直连 127.0.0.1:8787；若位于同一 Docker Compose 网络可改为：
+#   resolver 127.0.0.11 ipv6=off valid=30s;
+#   set $guestbook_upstream http://guestbook:8787;
+#   proxy_pass $guestbook_upstream;
+location ^~ /api/ {
+    client_max_body_size 16k;
     proxy_pass http://127.0.0.1:8787;
     proxy_http_version 1.1;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 10s;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+# HTML 响应可额外附加 CSP（允许 Astro 内联主题脚本/样式与 Meting 音乐 HTTPS 资源）
+location / {
+    try_files $uri $uri/ =404;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'" always;
 }

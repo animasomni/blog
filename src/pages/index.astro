@@ -2,6 +2,7 @@
 import BaseLayout from "@layouts/BaseLayout.astro";
 import PostRow from "@components/PostRow.astro";
 import { siteConfig } from "@config/site";
+import { buildWebSiteJsonLd } from "@utils/seo";
 import { getPublishedPosts, getCategoryCounts, getTagCounts, formatDateISO } from "@utils/posts";
 
 const posts = await getPublishedPosts();
@@ -10,6 +11,7 @@ const categoryCounts = new Map(getCategoryCounts(posts));
 const topTags = getTagCounts(posts);
 const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
 const year = new Date().getFullYear();
+const jsonLd = buildWebSiteJsonLd(Astro.site?.toString() ?? siteConfig.siteUrl);
 
 const line1Chars = Array.from(siteConfig.hero.line1);
 const line2Chars = Array.from(siteConfig.hero.line2);
@@ -29,7 +31,7 @@ const depthMotes = [
 ];
 ---
 
-<BaseLayout field="nova" stage={true}>
+<BaseLayout field="nova" stage={true} jsonLd={jsonLd}>
   <!-- Right-side 3D Depth Rail -->
   <nav class="slide-rail" aria-label="空间景深导轨">
     <button type="button" class="slide-dot is-active" data-stage-go="0" aria-label="第一幕：首页概览">
@@ -69,15 +71,15 @@ const depthMotes = [
       <div class="act-inner shell">
         <div class="hero-grid">
           <div class="hero-intro">
-            <h1 class="hero-title st" style="--i: 0;">
-              <span class="hero-line">
+            <h1 class="hero-title st" style="--i: 0;" aria-label={`${siteConfig.hero.line1}${siteConfig.hero.line2}`}>
+              <span class="hero-line" aria-hidden="true">
                 {
                   line1Chars.map((ch, idx) => (
                     <span class="ht-ch" style={`--ci:${idx};`}>{ch}</span>
                   ))
                 }
               </span>
-              <em class="hero-line">
+              <em class="hero-line" aria-hidden="true">
                 {
                   line2Chars.map((ch, idx) => (
                     <span class="ht-ch text-spectrum" style={`--ci:${line1Chars.length + idx};`}>{ch}</span>
@@ -289,8 +291,8 @@ const depthMotes = [
             <a href="/links/">友链</a>
             <a href="/about/">关于</a>
             <a href="/about/#guestbook">留言</a>
-            <a href="/rss.xml">RSS</a>
-            <a href="/sitemap-index.xml">站点地图</a>
+            <a href="/rss.xml" data-astro-reload data-astro-prefetch="false">RSS</a>
+            <a href="/sitemap-index.xml" data-astro-reload data-astro-prefetch="false">站点地图</a>
           </div>
         </div>
       </div>
