@@ -1,0 +1,114 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import { siteConfig } from "@config/site";
+---
+
+<BaseLayout
+  title="友链"
+  description="animasomni 的 GitHub 主页链接、友情链接与交换信息。"
+  field="nova"
+>
+  <section class="shell" style="padding-bottom: 72px;">
+    <div class="page-head">
+      <div class="kicker" data-scramble="03 · 传送门与友链" data-reveal="wipe-right">03 · 传送门与友链</div>
+      <h1 class="page-title" data-reveal="curtain" data-delay="90">友链与<em class="text-spectrum">主页</em></h1>
+      <p class="page-lead" data-reveal="fade-up" data-delay="180">我的 GitHub 主页与友情链接。</p>
+      <p class="page-sub" data-reveal="fade-up" data-delay="240">
+        欢迎在 GitHub 关注 <strong>@animasomni</strong>，也欢迎志同道合的朋友交换友链。
+      </p>
+    </div>
+
+    <!-- Featured GitHub Portal Banner -->
+    <a
+      class="holo-card"
+      data-reveal="zoom-in"
+      data-delay="120"
+      href={siteConfig.author.githubUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style="display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 28px; margin-bottom: 36px;"
+    >
+      <div style="display: flex; align-items: center; gap: 18px;">
+        <div
+          style="width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: rgba(56, 246, 255, 0.12); border: 1px solid rgba(56, 246, 255, 0.4); color: var(--cyan); flex: none;"
+        >
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+          </svg>
+        </div>
+        <div>
+          <span class="mono" style="color: var(--cyan);">GitHub 个人主页</span>
+          <h2 class="serif" style="font-size: 28px; margin: 4px 0 4px;">github.com/animasomni</h2>
+          <p class="muted" style="margin: 0; font-size: 13.5px;">
+            我的 GitHub 主页，欢迎交流技术与想法。
+          </p>
+        </div>
+      </div>
+      <span class="btn-plasma">前往 GitHub ↗</span>
+    </a>
+
+    <!-- Friends / Portals Grid -->
+    <div style="margin-bottom: 52px;">
+      <div class="kicker" data-reveal="wipe-right">友情链接</div>
+      <h2 class="section-title" data-reveal="curtain" style="margin-bottom: 22px;">
+        互联<em class="text-spectrum">星图</em>
+      </h2>
+
+      <div class="friend-grid">
+        {
+          siteConfig.friends.map((f, idx) => (
+            <a
+              class="holo-card friend-card"
+              data-reveal="flip-up"
+              data-delay={String(idx * 105)}
+              href={f.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <span class="mini-tag">{f.tag}</span>
+                <span class="mono muted">{f.handle} ↗</span>
+              </div>
+              <h3>{f.name}</h3>
+              <p>{f.desc}</p>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Exchange Link Card -->
+    <div class="holo-card" data-reveal="zoom-in" style="padding: 28px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+        <div>
+          <span class="mono" style="color: var(--rose);">申请友链</span>
+          <h3 class="cn" style="font-size: 20px; margin: 6px 0 6px;">本站信息（点击一键复制）</h3>
+          <p class="muted" style="margin: 0; font-size: 13px;">
+            可在 <code>src/config/site.ts</code> 的 <code>friends</code> 数组中随时新增友链卡片。
+          </p>
+        </div>
+        <button id="copy-site-card" type="button" class="btn-ghost">复制本站友链 JSON</button>
+      </div>
+    </div>
+  </section>
+
+  <script define:vars={{ siteInfo: { name: siteConfig.title, url: siteConfig.siteUrl, desc: siteConfig.subtitle, github: siteConfig.author.githubUrl } }}>
+    function bindCopySiteCard() {
+      const btn = document.getElementById("copy-site-card");
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", async () => {
+        const text = JSON.stringify(siteInfo, null, 2);
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "✓ 已复制到剪贴板";
+          setTimeout(() => (btn.textContent = "复制本站友链 JSON"), 1800);
+        } catch {
+          btn.textContent = "复制失败";
+          setTimeout(() => (btn.textContent = "复制本站友链 JSON"), 1800);
+        }
+      });
+    }
+    document.addEventListener("astro:page-load", bindCopySiteCard);
+  </script>
+</BaseLayout>

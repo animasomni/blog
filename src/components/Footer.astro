@@ -1,0 +1,44 @@
+---
+import { siteConfig } from "@config/site";
+
+const year = new Date().getFullYear();
+---
+
+<footer id="site-footer">
+  <div class="shell">
+    <div class="footer-inner" data-reveal="fade-up">
+      <div>
+        <a class="footer-cta" href={siteConfig.author.githubUrl} target="_blank" rel="noopener noreferrer">
+          <span>关注 <em class="text-spectrum">@animasomni</em></span>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M7 17L17 7M17 7H9M17 7V15"
+              stroke="var(--cyan)"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
+        <p class="muted" style="margin: 8px 0 0; font-size: 13px;">
+          {siteConfig.title} · {siteConfig.subtitle}
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <a href={siteConfig.author.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/links/">友链</a>
+        <a href="/archive/">文章</a>
+        <a href="/about/">关于</a>
+        <a href="/about/#guestbook">留言</a>
+        <a href="/rss.xml">RSS</a>
+        <a href="/sitemap-index.xml">站点地图</a>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.license.name}</span>
+      <span style="color: var(--cyan);">基于 Astro 7 · Vite 8 · Tailwind v4 构建</span>
+    </div>
+  </div>
+</footer>

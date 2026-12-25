@@ -1,0 +1,22 @@
+---
+import type { SingularityMode } from "@/scripts/singularity";
+
+interface Props {
+  field: SingularityMode;
+}
+
+const { field } = Astro.props;
+---
+
+<div
+  id="singularity-field"
+  data-field={field}
+  aria-hidden="true"
+  transition:persist="singularity"
+>
+  <canvas id="singularity-canvas"></canvas>
+  <div class="field-hint">
+    <span class="field-pulse-dot"></span>
+    <span>拖拽旋转 · 长按释放脉冲</span>
+  </div>
+</div>

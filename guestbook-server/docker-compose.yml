@@ -1,0 +1,22 @@
+services:
+  guestbook:
+    build: .
+    container_name: animasomni-guestbook
+    restart: unless-stopped
+    ports:
+      # 仅监听本机回环，由宿主机 Nginx 统一做 HTTPS 反代（如需直接暴露改成 "8787:8787"）
+      - "127.0.0.1:8787:8787"
+    environment:
+      PORT: "8787"
+      DB_PATH: "/data/guestbook.db"
+      # 生产环境建议改成你的博客域名（多个用英文逗号隔开），如 https://animasomni.github.io,https://你的域名.cn
+      CORS_ORIGINS: "*"
+      # 管理删帖口令（留空则关闭删除接口；建议改成一串随机字符）
+      ADMIN_TOKEN: ""
+      # 单 IP 每 10 分钟最多发布 5 条留言
+      RATE_LIMIT_MAX: "5"
+      RATE_LIMIT_WINDOW_MS: "600000"
+    volumes:
+      - ./data:/data
+    mem_limit: 128m
+    cpus: 0.5

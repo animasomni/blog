@@ -1,0 +1,397 @@
+---
+import "@fontsource-variable/newsreader/wght.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@styles/global.css";
+import { ClientRouter } from "astro:transitions";
+import { siteConfig } from "@config/site";
+import type { SingularityMode } from "@/scripts/singularity";
+import SingularityField from "@components/SingularityField.astro";
+import Header from "@components/Header.astro";
+import Footer from "@components/Footer.astro";
+import SearchModal from "@components/SearchModal.astro";
+import MusicPlayer from "@components/MusicPlayer.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  field?: SingularityMode;
+  stage?: boolean;
+  ogType?: "website" | "article";
+  publishedTime?: string;
+}
+
+const {
+  title,
+  description = siteConfig.description,
+  field = "nova",
+  stage = false,
+  ogType = "website",
+  publishedTime,
+} = Astro.props;
+
+const fullTitle = title
+  ? `${title} · ${siteConfig.title}`
+  : `${siteConfig.title} · ${siteConfig.subtitle}`;
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? siteConfig.siteUrl);
+---
+
+<!doctype html>
+<html lang={siteConfig.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05060b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f6fc" media="(prefers-color-scheme: light)" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={siteConfig.author.name} />
+    <link rel="canonical" href={canonicalURL.toString()} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title={siteConfig.title} href="/rss.xml" />
+
+    <meta property="og:site_name" content={siteConfig.title} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalURL.toString()} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    <ClientRouter />
+
+    <script is:inline>
+      (function () {
+        function sync() {
+          var saved = localStorage.getItem("animasomni-theme");
+          document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+          document.documentElement.classList.add("reveal-ready");
+        }
+        sync();
+        document.addEventListener("astro:after-swap", sync);
+      })();
+    </script>
+  </head>
+  <body data-field={field} class:list={{ "has-stage": stage }}>
+    <div id="page-scroll-bar" class="page-scroll-bar" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">跳到正文</a>
+
+    <SingularityField field={field} />
+    <div id="cursor-halo" class="cursor-halo" aria-hidden="true" transition:persist="cursor"></div>
+    <Header />
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <Footer />
+    <SearchModal />
+    <MusicPlayer />
+
+    <button
+      id="back-to-top"
+      class="back-top"
+      type="button"
+      aria-label="返回顶部"
+      title="返回顶部"
+    >
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path
+          d="M8 13V3M3.5 7.5L8 3l4.5 4.5"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+
+    <script>
+      import { initSingularity } from "@/scripts/singularity";
+      import { initMusicPlayer } from "@/scripts/musicPlayer";
+      import { initSpatialStage } from "@/scripts/stage";
+
+      let globalsBound = false;
+
+      function updateScroll() {
+        const y = window.scrollY;
+        document.documentElement.classList.toggle("scrolled", y > 18);
+        document.documentElement.classList.toggle("scrolled-far", y > 400);
+
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+        const globalBar = document.getElementById("page-scroll-bar");
+        if (globalBar) globalBar.style.transform = `scaleX(${pct})`;
+        const bar = document.getElementById("reading-progress");
+        if (bar) bar.style.transform = `scaleX(${pct})`;
+      }
+
+      /** PPT / Keynote-style scroll-triggered slide choreography with replay below fold */
+      let revealObserver: IntersectionObserver | null = null;
+      let revealTimers = new WeakMap<HTMLElement, number>();
+
+      function initScrollReveals() {
+        revealObserver?.disconnect();
+        revealObserver = null;
+
+        // Auto-tag major article blocks so long reads also play sleek Keynote slide transitions
+        const articleBlocks = document.querySelectorAll<HTMLElement>(
+          ".article-body > h2, .article-body > h3, .article-body > blockquote, .article-body > .code-block-wrap, .article-body > .table-scroll"
+        );
+        articleBlocks.forEach((el) => {
+          if (!el.hasAttribute("data-reveal")) {
+            el.setAttribute("data-reveal", el.tagName === "H2" ? "curtain" : "fade-up");
+          }
+        });
+
+        const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+        if (!nodes.length) return;
+
+        const revealNow = (el: HTMLElement) => {
+          if (el.classList.contains("is-revealed")) return;
+          el.classList.add("is-revealed");
+          const prev = revealTimers.get(el);
+          if (prev) window.clearTimeout(prev);
+          const delayMs = Number.parseInt(el.dataset.delay || "0", 10) || 0;
+          const t = window.setTimeout(() => {
+            if (el.classList.contains("is-revealed")) {
+              el.dataset.revealDone = "true";
+            }
+          }, delayMs + 950);
+          revealTimers.set(el, t);
+        };
+
+        const resetBelowFold = (el: HTMLElement) => {
+          const prev = revealTimers.get(el);
+          if (prev) window.clearTimeout(prev);
+          delete el.dataset.revealDone;
+          el.classList.remove("is-revealed");
+        };
+
+        if (!("IntersectionObserver" in window)) {
+          nodes.forEach((el) => {
+            el.classList.add("is-revealed");
+            el.dataset.revealDone = "true";
+          });
+          return;
+        }
+
+        nodes.forEach((el) => {
+          if (el.dataset.delay) {
+            el.style.setProperty("--reveal-delay", `${el.dataset.delay}ms`);
+          }
+        });
+
+        revealObserver = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              const target = entry.target as HTMLElement;
+              if (entry.isIntersecting) {
+                revealNow(target);
+              } else if (entry.boundingClientRect.top > window.innerHeight * 0.96) {
+                // Element moved back below the fold: reset so scrolling down replays the PPT slide!
+                resetBelowFold(target);
+              }
+            });
+          },
+          { rootMargin: "0px 0px -12% 0px", threshold: 0.08 }
+        );
+
+        const vh = window.innerHeight;
+        nodes.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top < vh * 0.92 && rect.bottom > 0) {
+            // Double rAF guarantees initial opacity:0 frame paints first, making opening PPT animation visibly smooth
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => revealNow(el));
+            });
+          } else {
+            revealObserver?.observe(el);
+          }
+        });
+
+        // Also observe above-the-fold non-hero nodes if they later drop below fold
+        nodes.forEach((el) => {
+          if (!el.closest(".home-hero")) {
+            revealObserver?.observe(el);
+          }
+        });
+      }
+
+      /** 3D perspective tilt + moving specular sheen on desktop hover */
+      function bindHoloCards() {
+        if (!window.matchMedia("(hover: hover)").matches) return;
+        const cards = document.querySelectorAll<HTMLElement>(".holo-card");
+        cards.forEach((card) => {
+          if (card.dataset.holoBound) return;
+          card.dataset.holoBound = "1";
+          card.addEventListener(
+            "pointermove",
+            (e) => {
+              const rect = card.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              card.style.setProperty("--mx", `${x}px`);
+              card.style.setProperty("--my", `${y}px`);
+              const ry = ((x / rect.width) - 0.5) * 7;
+              const rx = (0.5 - (y / rect.height)) * 7;
+              card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+              card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+            },
+            { passive: true }
+          );
+          card.addEventListener("pointerleave", () => {
+            card.style.setProperty("--rx", "0deg");
+            card.style.setProperty("--ry", "0deg");
+          });
+        });
+      }
+
+      /** Cyber-editorial cipher decode effect for [data-scramble] kickers */
+      function runCipherDecode() {
+        const glyphs = "░▒▓◈✦·";
+        const targets = document.querySelectorAll<HTMLElement>("[data-scramble]");
+        targets.forEach((el) => {
+          const original = el.dataset.scramble || el.textContent || "";
+          el.dataset.scramble = original;
+          let frame = 0;
+          const total = Math.min(22, original.length + 8);
+          const timer = window.setInterval(() => {
+            frame++;
+            const reveal = Math.floor((frame / total) * original.length);
+            let out = "";
+            for (let i = 0; i < original.length; i++) {
+              const ch = original[i];
+              if (ch === " " || i < reveal) out += ch;
+              else out += glyphs[(i + frame * 3) % glyphs.length];
+            }
+            el.textContent = out;
+            if (frame >= total) {
+              el.textContent = original;
+              window.clearInterval(timer);
+            }
+          }, 28);
+        });
+      }
+
+      function bindCursorHalo() {
+        const halo = document.getElementById("cursor-halo");
+        if (!halo || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+        if (halo.dataset.bound) return;
+        halo.dataset.bound = "1";
+
+        let tx = -100;
+        let ty = -100;
+        let cx = -100;
+        let cy = -100;
+        let running = false;
+
+        const loop = () => {
+          cx += (tx - cx) * 0.2;
+          cy += (ty - cy) * 0.2;
+          halo.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+          if (Math.hypot(tx - cx, ty - cy) > 0.3) {
+            requestAnimationFrame(loop);
+          } else {
+            running = false;
+          }
+        };
+
+        window.addEventListener(
+          "pointermove",
+          (e) => {
+            tx = e.clientX;
+            ty = e.clientY;
+            halo.classList.add("is-visible");
+            const overLink =
+              e.target instanceof Element &&
+              Boolean(e.target.closest("a, button, summary, input"));
+            halo.classList.toggle("is-hovering", overLink);
+            if (!running) {
+              running = true;
+              requestAnimationFrame(loop);
+            }
+          },
+          { passive: true }
+        );
+
+        document.addEventListener("pointerleave", () => halo.classList.remove("is-visible"));
+      }
+
+      function enhanceArticleBlocks() {
+        const pres = document.querySelectorAll<HTMLPreElement>(".article-body pre.astro-code");
+        pres.forEach((pre) => {
+          if (pre.parentElement?.classList.contains("code-block-wrap")) return;
+          const lang = (pre.dataset.language || "code").toUpperCase();
+          const wrap = document.createElement("div");
+          wrap.className = "code-block-wrap";
+
+          const bar = document.createElement("div");
+          bar.className = "code-block-bar";
+
+          const label = document.createElement("span");
+          label.textContent = lang;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-code-btn";
+          btn.textContent = "复制";
+          btn.addEventListener("click", async () => {
+            const text = pre.innerText || pre.textContent || "";
+            try {
+              await navigator.clipboard.writeText(text);
+              btn.textContent = "已复制";
+              setTimeout(() => (btn.textContent = "复制"), 1600);
+            } catch {
+              btn.textContent = "失败";
+              setTimeout(() => (btn.textContent = "复制"), 1600);
+            }
+          });
+
+          bar.append(label, btn);
+          pre.parentNode?.insertBefore(wrap, pre);
+          wrap.append(bar, pre);
+        });
+
+        const tables = document.querySelectorAll<HTMLTableElement>(".article-body table");
+        tables.forEach((table) => {
+          if (table.parentElement?.classList.contains("table-scroll")) return;
+          const box = document.createElement("div");
+          box.className = "table-scroll";
+          table.parentNode?.insertBefore(box, table);
+          box.appendChild(table);
+        });
+      }
+
+      function initPage() {
+        initSingularity();
+        initMusicPlayer();
+        initSpatialStage();
+        updateScroll();
+        enhanceArticleBlocks();
+        initScrollReveals();
+        bindHoloCards();
+        bindCursorHalo();
+        runCipherDecode();
+
+        if (!globalsBound) {
+          globalsBound = true;
+          window.addEventListener("scroll", updateScroll, { passive: true });
+        }
+
+        const topBtn = document.getElementById("back-to-top");
+        if (topBtn && !topBtn.dataset.bound) {
+          topBtn.dataset.bound = "1";
+          topBtn.addEventListener("click", () => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        }
+      }
+
+      document.addEventListener("astro:page-load", initPage);
+    </script>
+  </body>
+</html>

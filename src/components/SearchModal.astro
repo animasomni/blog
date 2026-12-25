@@ -1,0 +1,213 @@
+---
+---
+
+<div
+  id="search-backdrop"
+  class="search-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-label="站内文章搜索"
+  hidden
+>
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="muted">
+        <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.25" />
+        <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.25" stroke-linecap="square" />
+      </svg>
+      <input
+        id="search-modal-input"
+        type="search"
+        placeholder="搜索文章标题、分类、标签或正文关键词…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="search-close" type="button" class="tool-btn" aria-label="关闭搜索">关闭</button>
+    </div>
+
+    <div id="search-modal-results" class="search-results">
+      <p class="mono muted" style="padding: 20px;">输入关键词即时检索全部文章…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  interface SearchItem {
+    title: string;
+    slug: string;
+    url: string;
+    date: string;
+    category: string;
+    tags: string[];
+    description: string;
+    content: string;
+  }
+
+  let cache: SearchItem[] | null = null;
+  let activeIndex = 0;
+  let currentMatches: SearchItem[] = [];
+  let keyBound = false;
+
+  async function loadIndex(): Promise<SearchItem[]> {
+    if (cache) return cache;
+    const res = await fetch("/search-index.json");
+    if (!res.ok) return [];
+    cache = (await res.json()) as SearchItem[];
+    return cache;
+  }
+
+  function escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderResults(query: string, items: SearchItem[]) {
+    const box = document.getElementById("search-modal-results");
+    if (!box) return;
+    const q = query.trim().toLowerCase();
+
+    currentMatches = q
+      ? items.filter((item) => {
+          const hay = `${item.title} ${item.category} ${item.tags.join(" ")} ${item.description} ${item.content}`.toLowerCase();
+          return q.split(/\s+/).every((token) => hay.includes(token));
+        })
+      : items;
+
+    activeIndex = 0;
+
+    if (currentMatches.length === 0) {
+      box.innerHTML = `<p class="mono muted" style="padding: 24px 20px;">未找到匹配「${escapeHtml(query)}」的文章</p>`;
+      return;
+    }
+
+    box.innerHTML = currentMatches
+      .map(
+        (item, idx) => `
+      <a href="${item.url}" class="search-result-item ${idx === 0 ? "is-selected" : ""}" data-search-idx="${idx}">
+        <div class="mono muted">${escapeHtml(item.date)} · ${escapeHtml(item.category)}${
+          item.tags.length ? " · #" + item.tags.map(escapeHtml).join(" #") : ""
+        }</div>
+        <h4>${escapeHtml(item.title)}</h4>
+        <p>${escapeHtml(item.description)}</p>
+      </a>`
+      )
+      .join("");
+  }
+
+  function updateSelection() {
+    const links = document.querySelectorAll<HTMLAnchorElement>("#search-modal-results .search-result-item");
+    links.forEach((el, idx) => {
+      el.classList.toggle("is-selected", idx === activeIndex);
+      if (idx === activeIndex) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async function openSearch() {
+    const backdrop = document.getElementById("search-backdrop");
+    const input = document.getElementById("search-modal-input") as HTMLInputElement | null;
+    if (!backdrop || !input) return;
+    backdrop.hidden = false;
+    document.body.style.overflow = "hidden";
+    input.focus();
+    input.select();
+    const items = await loadIndex();
+    renderResults(input.value, items);
+  }
+
+  function closeSearch() {
+    const backdrop = document.getElementById("search-backdrop");
+    if (!backdrop || backdrop.hidden) return;
+    backdrop.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  function bindSearch() {
+    const trigger = document.getElementById("search-trigger");
+    const backdrop = document.getElementById("search-backdrop");
+    const closeBtn = document.getElementById("search-close");
+    const input = document.getElementById("search-modal-input") as HTMLInputElement | null;
+
+    if (trigger && !trigger.dataset.searchBound) {
+      trigger.dataset.searchBound = "1";
+      trigger.addEventListener("click", openSearch);
+    }
+
+    if (closeBtn && !closeBtn.dataset.searchBound) {
+      closeBtn.dataset.searchBound = "1";
+      closeBtn.addEventListener("click", closeSearch);
+    }
+
+    if (backdrop && !backdrop.dataset.searchBound) {
+      backdrop.dataset.searchBound = "1";
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeSearch();
+      });
+    }
+
+    if (input && !input.dataset.searchBound) {
+      input.dataset.searchBound = "1";
+      input.addEventListener("input", async () => {
+        const items = await loadIndex();
+        renderResults(input.value, items);
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (currentMatches.length) {
+            activeIndex = (activeIndex + 1) % currentMatches.length;
+            updateSelection();
+          }
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (currentMatches.length) {
+            activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+            updateSelection();
+          }
+        } else if (e.key === "Enter") {
+          const target = currentMatches[activeIndex];
+          if (target) {
+            e.preventDefault();
+            closeSearch();
+            window.location.href = target.url;
+          }
+        }
+      });
+    }
+
+    const results = document.getElementById("search-modal-results");
+    if (results && !results.dataset.searchBound) {
+      results.dataset.searchBound = "1";
+      results.addEventListener("click", (e) => {
+        if ((e.target as Element).closest("a")) closeSearch();
+      });
+    }
+
+    if (!keyBound) {
+      keyBound = true;
+      document.addEventListener("keydown", (e) => {
+        const isTyping =
+          document.activeElement instanceof HTMLInputElement ||
+          document.activeElement instanceof HTMLTextAreaElement;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          const b = document.getElementById("search-backdrop");
+          if (b && !b.hidden) closeSearch();
+          else openSearch();
+        } else if (e.key === "/" && !isTyping) {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key === "Escape") {
+          closeSearch();
+        }
+      });
+    }
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    closeSearch();
+    bindSearch();
+  });
+</script>

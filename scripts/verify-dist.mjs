@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const distDir = resolve(process.cwd(), "dist");
+assert.ok(existsSync(distDir), "dist/ directory must exist. Run `npm run build` first.");
+
+const requiredFiles = [
+  "index.html",
+  "archive/index.html",
+  "links/index.html",
+  "about/index.html",
+  "404.html",
+  "posts/timefold-solver/index.html",
+  "posts/back-pruning/index.html",
+  "posts/mysql-temp-table/index.html",
+  "posts/docker-start/index.html",
+  "rss.xml",
+  "sitemap-index.xml",
+  "search-index.json",
+  "favicon.svg",
+  "assets/music/使一颗心免于哀伤-哼唱.mp3",
+  "assets/music/cover/109951169585655912.webp",
+];
+
+for (const rel of requiredFiles) {
+  assert.ok(existsSync(join(distDir, rel)), `Missing expected build artifact: dist/${rel}`);
+}
+
+const homeHtml = readFileSync(join(distDir, "index.html"), "utf8");
+assert.ok(homeHtml.includes("viewport-fit=cover"), "Mobile viewport-fit=cover meta missing");
+assert.ok(homeHtml.includes('id="menu-toggle"'), "Mobile drawer menu toggle missing");
+assert.ok(homeHtml.includes('id="singularity-canvas"'), "3D Singularity canvas missing");
+assert.ok(homeHtml.includes("https://github.com/animasomni"), "GitHub link missing on home page");
+assert.ok(
+  !/<(?:script|link)[^>]+(?:fonts\.googleapis|cdn\.jsdelivr|unpkg\.com)/i.test(homeHtml),
+  "Unexpected external CDN asset found in index.html"
+);
+
+// Verify unified animasomni branding with zero leftover old names across key HTML pages
+for (const rel of ["index.html", "archive/index.html", "links/index.html", "about/index.html"]) {
+  const html = readFileSync(join(distDir, rel), "utf8");
+  assert.ok(!/dreamscape/i.test(html), `Leftover old brand 'dreamscape' found in dist/${rel}`);
+  assert.ok(!/ning348/i.test(html), `Leftover old domain 'ning348' found in dist/${rel}`);
+  assert.ok(!/>\s*Ning\s*</.test(html), `Leftover old author 'Ning' found in dist/${rel}`);
+}
+
+const linksHtml = readFileSync(join(distDir, "links/index.html"), "utf8");
+assert.ok(linksHtml.includes("https://github.com/animasomni"), "GitHub link missing on /links/");
+
+const aboutHtml = readFileSync(join(distDir, "about/index.html"), "utf8");
+assert.ok(aboutHtml.includes('id="guestbook"') && aboutHtml.includes('id="gb-board"'), "Sticky-note guestbook missing on /about/");
+
+const postHtml = readFileSync(join(distDir, "posts/timefold-solver/index.html"), "utf8");
+assert.ok(homeHtml.includes('data-field="nova"'), "Home must stay locked to nova mode");
+assert.ok(!homeHtml.includes("data-shape-btn"), "Shape switcher buttons must be removed");
+assert.ok(!homeHtml.includes('id="motion-toggle"'), "Unused FX ON toggle must be removed");
+assert.ok(!homeHtml.includes("Latest notes.") && !homeHtml.includes("Core domains."), "English section titles must be translated to Chinese");
+assert.ok(homeHtml.includes('id="nav-music-trigger"'), "Navbar music trigger missing");
+assert.ok(homeHtml.includes('id="spatial-stage"'), "3D spatial stage missing on home page");
+assert.ok(!homeHtml.includes("status-pill") && !homeHtml.includes("marquee-track"), "Removed hero status pill / marquee must stay gone");
+assert.ok(homeHtml.includes("你好，我是 animasomni"), "Personalized Hero greeting missing");
+assert.ok(homeHtml.includes('id="music-dock"'), "Floating music player missing");
+assert.ok(homeHtml.includes('id="page-scroll-bar"'), "Global scroll progress bar missing");
+assert.ok(aboutHtml.includes('data-reveal='), "Scroll reveal markers missing");
+assert.ok(postHtml.includes("Timefold Solver"), "Migrated post title missing");
+assert.ok(postHtml.includes('id="toc-mobile"'), "Mobile collapsible TOC missing");
+assert.ok(postHtml.includes("animasomni"), "Author animasomni missing on post page");
+
+const searchIndex = JSON.parse(readFileSync(join(distDir, "search-index.json"), "utf8"));
+assert.equal(searchIndex.length, 4, "Expected 4 posts in search-index.json");
+const expectedSlugs = [
+  "timefold-solver",
+  "back-pruning",
+  "mysql-temp-table",
+  "docker-start",
+];
+for (const slug of expectedSlugs) {
+  assert.ok(
+    searchIndex.some((item) => item.slug === slug),
+    `Missing migrated post slug in search-index.json: ${slug}`
+  );
+}
+
+const rssXml = readFileSync(join(distDir, "rss.xml"), "utf8");
+assert.ok(rssXml.includes("<rss"), "rss.xml is not valid RSS");
+assert.ok(rssXml.includes("Timefold Solver"), "rss.xml missing migrated article");
+
+const astroAssetsDir = join(distDir, "_astro");
+const totalJsBytes = readdirSync(astroAssetsDir)
+  .filter((f) => f.endsWith(".js"))
+  .reduce((sum, f) => sum + statSync(join(astroAssetsDir, f)).size, 0);
+assert.ok(
+  totalJsBytes < 80 * 1024,
+  `Client JS bundle too large: ${(totalJsBytes / 1024).toFixed(1)} KB`
+);
+
+console.log(
+  `✓ Verified ${requiredFiles.length} routes/artifacts, unified animasomni brand, GitHub links, mobile markup, zero external CDN, total client JS = ${(
+    totalJsBytes / 1024
+  ).toFixed(1)} KB`
+);

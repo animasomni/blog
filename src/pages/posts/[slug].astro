@@ -1,0 +1,152 @@
+---
+import { render } from "astro:content";
+import BaseLayout from "@layouts/BaseLayout.astro";
+import TableOfContents from "@components/TableOfContents.astro";
+import PostRow from "@components/PostRow.astro";
+import { siteConfig } from "@config/site";
+import {
+  formatDateISO,
+  getPublishedPosts,
+  getRelatedPosts,
+  type PostMeta,
+} from "@utils/posts";
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post, idx) => ({
+    params: { slug: post.slug },
+    props: {
+      post,
+      prevPost: idx > 0 ? posts[idx - 1] : null,
+      nextPost: idx < posts.length - 1 ? posts[idx + 1] : null,
+      relatedPosts: getRelatedPosts(post, posts, 3),
+    },
+  }));
+}
+
+interface Props {
+  post: PostMeta;
+  prevPost: PostMeta | null;
+  nextPost: PostMeta | null;
+  relatedPosts: PostMeta[];
+}
+
+const { post, prevPost, nextPost, relatedPosts } = Astro.props;
+const { Content, headings } = await render(post.entry);
+const { title, published, updated, category, tags, author, licenseName, licenseUrl } =
+  post.entry.data;
+
+const postAuthor = author || siteConfig.author.name;
+const postLicenseName = licenseName || siteConfig.license.name;
+const postLicenseUrl = licenseUrl || siteConfig.license.url;
+---
+
+<BaseLayout
+  title={title}
+  description={post.excerpt}
+  field="reading"
+  ogType="article"
+  publishedTime={published.toISOString()}
+>
+  <article class="shell">
+    <header class="article-header">
+      <a class="article-back" href="/archive/">← 返回文章归档</a>
+
+      <div class="kicker">
+        <a href={`/archive/?category=${encodeURIComponent(category)}`}>{category}</a>
+        <span>·</span>
+        <span>约 {post.readingMinutes} 分钟阅读</span>
+      </div>
+
+      <h1 class="article-title" data-reveal="curtain">{title}</h1>
+
+      <div class="article-meta" data-reveal="fade-up" data-delay="120">
+        <span>作者：{postAuthor}</span>
+        <span>发布：<time datetime={published.toISOString()}>{formatDateISO(published)}</time></span>
+        {updated && updated.getTime() !== published.getTime() && (
+          <span>更新：{formatDateISO(updated)}</span>
+        )}
+        <span>{post.wordCount.toLocaleString("zh-CN")} 字</span>
+      </div>
+
+      {post.excerpt && <p class="article-summary">{post.excerpt}</p>}
+    </header>
+
+    <div class="article-layout">
+      <div class="article-body">
+        <Content />
+      </div>
+
+      <TableOfContents headings={headings} />
+    </div>
+
+    <footer class="article-end">
+      {
+        tags.length > 0 && (
+          <div class="tag-cloud" aria-label="文章标签">
+            {tags.map((tag) => (
+              <a class="tag-pill" href={`/archive/?tag=${encodeURIComponent(tag)}`}>
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )
+      }
+
+      <div class="license-card" data-reveal="fade-up">
+        <div class="license-item">
+          <span>作者</span>
+          <strong>{postAuthor}</strong>
+        </div>
+        <div class="license-item">
+          <span>发布日期</span>
+          <strong>{formatDateISO(published)}</strong>
+        </div>
+        <div class="license-item">
+          <span>许可协议</span>
+          <a href={postLicenseUrl} target="_blank" rel="noopener noreferrer">
+            {postLicenseName}
+          </a>
+        </div>
+      </div>
+
+      <nav class="post-nav" aria-label="相邻文章">
+        {
+          prevPost ? (
+            <a class="holo-card post-nav-card" data-reveal="slide-left" href={prevPost.url}>
+              <span class="mono muted">← 上一篇</span>
+              <p>{prevPost.entry.data.title}</p>
+            </a>
+          ) : (
+            <div />
+          )
+        }
+        {
+          nextPost ? (
+            <a class="holo-card post-nav-card" data-reveal="slide-right" href={nextPost.url}>
+              <span class="mono muted">下一篇 →</span>
+              <p>{nextPost.entry.data.title}</p>
+            </a>
+          ) : (
+            <div />
+          )
+        }
+      </nav>
+
+      {
+        relatedPosts.length > 0 && (
+          <section style="margin-top: 56px;">
+            <div class="kicker" style="margin-bottom: 16px;">
+              相关推荐
+            </div>
+            <div class="post-stack">
+              {relatedPosts.map((rel, idx) => (
+                <PostRow post={rel} index={idx} />
+              ))}
+            </div>
+          </section>
+        )
+      }
+    </footer>
+  </article>
+</BaseLayout>

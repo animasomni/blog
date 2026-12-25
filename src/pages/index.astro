@@ -1,0 +1,299 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import PostRow from "@components/PostRow.astro";
+import { siteConfig } from "@config/site";
+import { getPublishedPosts, getCategoryCounts, getTagCounts, formatDateISO } from "@utils/posts";
+
+const posts = await getPublishedPosts();
+const latestPost = posts[0];
+const categoryCounts = new Map(getCategoryCounts(posts));
+const topTags = getTagCounts(posts);
+const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
+const year = new Date().getFullYear();
+
+const line1Chars = Array.from(siteConfig.hero.line1);
+const line2Chars = Array.from(siteConfig.hero.line2);
+
+// Inter-layer 3D depth dust motes suspended between the particle core and UI cards
+const depthMotes = [
+  { x: "8%", y: "22%", sz: "4px", z: "-90px", o: "0.48", dx: "12px", dy: "-14px", d: "9s", dl: "-1s", kind: "acc" },
+  { x: "24%", y: "74%", sz: "3px", z: "-160px", o: "0.34", dx: "-10px", dy: "16px", d: "11s", dl: "-3s", kind: "" },
+  { x: "48%", y: "16%", sz: "5px", z: "-60px", o: "0.42", dx: "14px", dy: "10px", d: "13s", dl: "-5s", kind: "acc" },
+  { x: "66%", y: "82%", sz: "4px", z: "-120px", o: "0.4", dx: "-16px", dy: "-12px", d: "10s", dl: "-2s", kind: "" },
+  { x: "86%", y: "26%", sz: "3px", z: "-180px", o: "0.36", dx: "10px", dy: "14px", d: "12s", dl: "-4s", kind: "acc" },
+  { x: "14%", y: "48%", sz: "110px", z: "-240px", o: "0.26", dx: "18px", dy: "-16px", d: "16s", dl: "-6s", kind: "bokeh" },
+  { x: "78%", y: "66%", sz: "140px", z: "-280px", o: "0.22", dx: "-20px", dy: "18px", d: "18s", dl: "-8s", kind: "bokeh" },
+  { x: "42%", y: "88%", sz: "3px", z: "-110px", o: "0.44", dx: "12px", dy: "-10px", d: "9.5s", dl: "-2.5s", kind: "" },
+  { x: "91%", y: "58%", sz: "4px", z: "-70px", o: "0.38", dx: "-12px", dy: "12px", d: "11.5s", dl: "-4.5s", kind: "acc" },
+  { x: "31%", y: "28%", sz: "2.5px", z: "-150px", o: "0.35", dx: "9px", dy: "13px", d: "14s", dl: "-7s", kind: "" },
+];
+---
+
+<BaseLayout field="nova" stage={true}>
+  <!-- Right-side 3D Depth Rail -->
+  <nav class="slide-rail" aria-label="空间景深导轨">
+    <button type="button" class="slide-dot is-active" data-stage-go="0" aria-label="第一幕：首页概览">
+      <span>00 首页概览</span>
+    </button>
+    <button type="button" class="slide-dot" data-stage-go="1" aria-label="第二幕：核心领域">
+      <span>01 核心领域</span>
+    </button>
+    <button type="button" class="slide-dot" data-stage-go="2" aria-label="第三幕：最新文章">
+      <span>02 最新文章</span>
+    </button>
+    <button type="button" class="slide-dot" data-stage-go="3" aria-label="第四幕：社交与留言">
+      <span>03 社交留言</span>
+    </button>
+  </nav>
+
+  <!-- 4-Act 3D Z-Axis Spatial Stage (Desktop: Z-axis fly-through; Mobile: native vertical scroll) -->
+  <div id="spatial-stage" class="stage" style="--dir: 1;">
+    <!-- Inter-layer parallax depth motes -->
+    <div class="depth" aria-hidden="true">
+      {
+        depthMotes.map((m) => (
+          <span
+            class:list={[
+              "depth-dot",
+              m.kind === "acc" && "depth-dot--acc",
+              m.kind === "bokeh" && "depth-dot--bokeh",
+            ]}
+            style={`--x:${m.x};--y:${m.y};--sz:${m.sz};--z:${m.z};--o:${m.o};--dx:${m.dx};--dy:${m.dy};--d:${m.d};--dl:${m.dl};`}
+          />
+        ))
+      }
+    </div>
+
+    <!-- ACT 00: Hero Presence -->
+    <section id="slide-hero" class="act act--hero is-current" aria-label="首页概览">
+      <div class="act-inner shell">
+        <div class="hero-grid">
+          <div class="hero-intro">
+            <h1 class="hero-title st" style="--i: 0;">
+              <span class="hero-line">
+                {
+                  line1Chars.map((ch, idx) => (
+                    <span class="ht-ch" style={`--ci:${idx};`}>{ch}</span>
+                  ))
+                }
+              </span>
+              <em class="hero-line">
+                {
+                  line2Chars.map((ch, idx) => (
+                    <span class="ht-ch text-spectrum" style={`--ci:${line1Chars.length + idx};`}>{ch}</span>
+                  ))
+                }
+              </em>
+            </h1>
+
+            <p class="hero-caption st" style="--i: 1;">{siteConfig.hero.caption}</p>
+
+            <div class="hero-cta-row st" style="--i: 2;">
+              <a class="btn-plasma" href="/archive/">
+                <span>探索全部文章</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.5 8h9M8.5 3.5L13 8l-4.5 4.5"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+              <a
+                class="btn-ghost"
+                href={siteConfig.author.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                </svg>
+                <span>GitHub · animasomni</span>
+              </a>
+              <a class="btn-ghost" href="/about/#guestbook">留言板</a>
+            </div>
+
+            {
+              latestPost && (
+                <a class="holo-card hero-spotlight st" style="--i: 3;" href={latestPost.url}>
+                  <div class="hero-spotlight-top">
+                    <span class="mono" style="color: var(--cyan);">最新文章</span>
+                    <span class="mono muted">
+                      {formatDateISO(latestPost.entry.data.published)} · {latestPost.entry.data.category}
+                    </span>
+                  </div>
+                  <h2>{latestPost.entry.data.title}</h2>
+                  <p>{latestPost.excerpt}</p>
+                </a>
+              )
+            }
+
+            <div class="hero-quick-tags st" style="--i: 4;">
+              {
+                topTags.map(([tag, count]) => (
+                  <a class="tag-pill" href={`/archive/?tag=${encodeURIComponent(tag)}`}>
+                    #{tag} · {count}
+                  </a>
+                ))
+              }
+            </div>
+
+            <div class="hero-metrics st" style="--i: 5; margin-top: 20px;">
+              <span><strong>{posts.length}</strong> 篇文章</span>
+              <span>·</span>
+              <span><strong>{categoryCounts.size}</strong> 个专题</span>
+              <span>·</span>
+              <span><strong>{(totalWords / 1000).toFixed(1)}K</strong> 总字数</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button
+        id="stage-nav-hint"
+        type="button"
+        class="stage-cue"
+        data-stage-go="1"
+        aria-label="进入下一幕：核心领域"
+      >
+        <span>滚轮或方向键穿越空间</span>
+        <i>↓</i>
+      </button>
+    </section>
+
+    <!-- ACT 01: Core Domains (3D Shallow Arc Showcase) -->
+    <section id="slide-domains" class="act act--domains is-future" aria-label="核心领域">
+      <div class="act-inner shell">
+        <div class="section-head st" style="--i: 0;">
+          <div>
+            <div class="kicker">01 · 知识矩阵</div>
+            <h2 class="section-title">核心<em class="text-spectrum">领域</em></h2>
+            <p class="section-sub">长期沉淀方向 · 悬停体验全息折射与景深浮起，点击直达专题</p>
+          </div>
+          <a class="link-arrow" href="/about/">关于 animasomni →</a>
+        </div>
+
+        <div class="bento-grid stage-arc-grid">
+          {
+            siteConfig.domains.map((d, idx) => {
+              const count = categoryCounts.get(d.category) ?? 0;
+              return (
+                <a
+                  class="holo-card domain-card stage-arc-card st"
+                  data-accent={d.accent}
+                  style={`--i: ${idx + 1};`}
+                  href={`/archive/?category=${encodeURIComponent(d.category)}`}
+                >
+                  <div class="domain-top">
+                    <span class="domain-chip">{d.code}</span>
+                    <span class="mono muted">{count} 篇</span>
+                  </div>
+                  <h3>{d.title}</h3>
+                  <div class="domain-sub">{d.sub}</div>
+                  <p>{d.summary}</p>
+                  <div class="tag-row">
+                    {d.tags.map((tag) => <span class="mini-tag">{tag}</span>)}
+                  </div>
+                </a>
+              );
+            })
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 02: Latest Notes -->
+    <section id="notes" class="act act--notes is-future" aria-label="最新文章">
+      <div class="act-inner shell">
+        <div class="section-head st" style="--i: 0;">
+          <div>
+            <div class="kicker">02 · 近期发布</div>
+            <h2 class="section-title">最新<em class="text-spectrum">文章</em></h2>
+            <p class="section-sub">从排班求解器、算法剪枝到数据库与容器的工程笔记</p>
+          </div>
+          <a class="link-arrow" href="/archive/">全部文章 ({posts.length}) →</a>
+        </div>
+
+        <div class="post-stack">
+          {
+            posts.slice(0, 4).map((post, idx) => (
+              <div class="st" style={`--i: ${idx + 1};`}>
+                <PostRow post={post} index={idx} reveal={false} />
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 03: Connect Online, Guestbook Portal & Stage Footer -->
+    <section id="slide-orbit" class="act act--connect is-future" aria-label="社交与留言">
+      <div class="act-inner shell">
+        <div class="section-head st" style="--i: 0;">
+          <div>
+            <div class="kicker">03 · 社交与留言</div>
+            <h2 class="section-title">线上<em class="text-spectrum">足迹</em></h2>
+            <p class="section-sub">直达我的 GitHub 主页、星海便签墙与友情链接</p>
+          </div>
+          <a class="link-arrow" href="/links/">全部友链 →</a>
+        </div>
+
+        <div class="connect-duo">
+          <a
+            class="holo-card connect-card st"
+            style="--i: 1;"
+            href={siteConfig.author.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="connect-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+            </div>
+            <div class="connect-copy">
+              <span class="mono" style="color: var(--cyan);">GitHub 个人主页 · @animasomni</span>
+              <h3 class="serif">github.com/animasomni</h3>
+              <p class="muted">日常代码、开源折腾与项目实验都在这里。</p>
+            </div>
+            <span class="btn-plasma">访问 GitHub ↗</span>
+          </a>
+
+          <a class="holo-card connect-card st" style="--i: 2;" href="/about/#guestbook">
+            <div class="connect-icon connect-icon--violet">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-4.2 3.2A.5.5 0 0 1 4 19.8V5.5Z"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+                <path d="M8 8.5h8M8 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="connect-copy">
+              <span class="mono" style="color: var(--violet);">舷窗便签墙 · 交互留言板</span>
+              <h3 class="cn">星海留言板</h3>
+              <p class="muted">拖拽彩色便签、方向键微调，把你的想法贴在这里。</p>
+            </div>
+            <span class="btn-ghost">去贴便签 →</span>
+          </a>
+        </div>
+
+        <div class="stage-footer-bar st" style="--i: 3;">
+          <span>© {siteConfig.established}–{year} {siteConfig.author.name} · {siteConfig.subtitle}</span>
+          <div class="stage-footer-links">
+            <a href="/archive/">文章</a>
+            <a href="/links/">友链</a>
+            <a href="/about/">关于</a>
+            <a href="/about/#guestbook">留言</a>
+            <a href="/rss.xml">RSS</a>
+            <a href="/sitemap-index.xml">站点地图</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

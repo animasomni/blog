@@ -1,0 +1,50 @@
+---
+import { formatDateEditorial, type PostMeta } from "@utils/posts";
+
+interface Props {
+  post: PostMeta;
+  index: number;
+  reveal?: boolean;
+}
+
+const { post, index, reveal = true } = Astro.props;
+const num = String(index + 1).padStart(2, "0");
+const { title, published, category, tags } = post.entry.data;
+---
+
+<a
+  class="holo-card post-card"
+  href={post.url}
+  data-reveal={reveal ? (index % 2 === 0 ? "slide-left" : "slide-right") : undefined}
+  data-delay={reveal ? String(Math.min(index, 5) * 100) : undefined}
+  data-category={category}
+  data-tags={tags.join(",")}
+  data-search={`${title} ${category} ${tags.join(" ")} ${post.excerpt}`.toLowerCase()}
+>
+  <div class="post-date">
+    <b>{num}</b>
+    <time datetime={published.toISOString()}>{formatDateEditorial(published)}</time>
+  </div>
+
+  <div class="post-main">
+    <h3>{title}</h3>
+    <div class="post-meta-row">
+      <span class="post-cat">{category}</span>
+      <span>{post.readingMinutes} 分钟</span>
+      <span>{post.wordCount.toLocaleString("zh-CN")} 字</span>
+      {tags.map((t) => <span>#{t}</span>)}
+    </div>
+  </div>
+
+  <p class="post-excerpt">{post.excerpt}</p>
+
+  <svg class="post-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path
+      d="M5.5 14.5L14.5 5.5M14.5 5.5H8M14.5 5.5V12"
+      stroke="currentColor"
+      stroke-width="1.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</a>

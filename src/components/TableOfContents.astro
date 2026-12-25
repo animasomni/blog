@@ -1,0 +1,91 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+  headings: MarkdownHeading[];
+}
+
+const { headings } = Astro.props;
+const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+{
+  items.length > 0 && (
+    <>
+      <details class="toc-mobile" id="toc-mobile">
+        <summary>
+          <span>文章目录 ({items.length})</span>
+          <span>▾</span>
+        </summary>
+        <div class="toc-mobile-body">
+          <ul class="toc-list">
+            {items.map((h) => (
+              <li data-depth={h.depth}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+
+      <aside class="toc-desktop" aria-label="文章目录">
+        <div class="toc-title">文章目录</div>
+        <ul class="toc-list" id="toc-desktop-list">
+          {items.map((h) => (
+            <li data-depth={h.depth}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      <script>
+        function initToc() {
+          const links = Array.from(
+            document.querySelectorAll<HTMLAnchorElement>("#toc-desktop-list a")
+          );
+          if (!links.length) return;
+
+          const headings = links
+            .map((a) => {
+              const id = decodeURIComponent(a.getAttribute("href")?.slice(1) || "");
+              return document.getElementById(id);
+            })
+            .filter((el): el is HTMLElement => Boolean(el));
+
+          if (!headings.length) return;
+
+          const setActive = (id: string) => {
+            links.forEach((link) => {
+              const target = decodeURIComponent(link.getAttribute("href")?.slice(1) || "");
+              link.classList.toggle("active", target === id);
+            });
+          };
+
+          const observer = new IntersectionObserver(
+            (entries) => {
+              const visible = entries.filter((e) => e.isIntersecting);
+              if (visible.length) {
+                setActive(visible[0].target.id);
+              }
+            },
+            { rootMargin: "-96px 0px -68% 0px", threshold: 0 }
+          );
+
+          headings.forEach((h) => observer.observe(h));
+          setActive(headings[0].id);
+
+          // Auto-close mobile TOC after tapping a heading
+          const mobileToc = document.getElementById("toc-mobile") as HTMLDetailsElement | null;
+          mobileToc?.querySelectorAll("a").forEach((a) => {
+            a.addEventListener("click", () => {
+              mobileToc.open = false;
+            });
+          });
+        }
+
+        document.addEventListener("astro:page-load", initToc);
+      </script>
+    </>
+  )
+}

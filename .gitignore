@@ -1,0 +1,16 @@
+# Build outputs
+dist/
+.astro/
+
+# Dependencies
+node_modules/
+
+# Logs & OS
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+guestbook-server/data/

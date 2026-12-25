@@ -1,0 +1,192 @@
+---
+import { musicConfig } from "@config/music";
+
+const firstTrack = musicConfig.local.playlist[0];
+---
+
+{
+  musicConfig.enabled && (
+    <aside
+      id="music-dock"
+      class="mp-dock"
+      aria-label="音乐播放器"
+      transition:persist="music-player"
+    >
+      <!-- Backdrop for effortless outside-click close -->
+      <div class="mp-backdrop" data-mp-backdrop hidden></div>
+
+      <!-- Wide Two-Column Hi-Fi Vinyl + Prominent Playlist Deck -->
+      <div class="mp-deck" data-mp-panel role="dialog" aria-label="animasomni 音乐歌单" hidden>
+        <div class="mp-deck-topbar">
+          <div class="mp-deck-brand">
+            <span class="field-pulse-dot" style="width: 6px; height: 6px;"></span>
+            <span class="mono" style="color: var(--cyan);">音乐台</span>
+            <span class="mono muted" data-mp-source>网易云歌单</span>
+          </div>
+          <button
+            type="button"
+            class="mp-close-btn"
+            data-mp-close
+            aria-label="收起音乐台"
+            title="收起 (ESC)"
+          >
+            关闭 ✕
+          </button>
+        </div>
+
+        <div class="mp-deck-grid">
+          <!-- Left Column: Spinning Vinyl Turntable, Lyrics & Controls -->
+          <div class="mp-stage">
+            <div class="mp-vinyl-stage">
+              <div class="mp-vinyl-halo"></div>
+              <div class="mp-disc-xl">
+                <img
+                  data-mp-cover
+                  src={firstTrack?.cover || "/favicon.svg"}
+                  alt="专辑封面"
+                  width="92"
+                  height="92"
+                  referrerpolicy="no-referrer"
+                />
+                <span class="mp-disc-spindle" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="mp-track-headline">
+              <strong class="mp-title" data-mp-title>{firstTrack?.name || "音乐"}</strong>
+              <span class="mp-artist" data-mp-artist>{firstTrack?.artist || "animasomni"}</span>
+            </div>
+
+            <div class="mp-lrc-box" data-mp-lrc>
+              <div class="mp-lrc-empty">点击任意歌曲开始播放 · 歌词实时同步</div>
+            </div>
+
+            <div class="mp-seek-row">
+              <span class="mono muted" data-mp-cur>0:00</span>
+              <div class="mp-seek-track" data-mp-seek role="slider" aria-label="播放进度">
+                <div class="mp-seek-fill" data-mp-progress></div>
+              </div>
+              <span class="mono muted" data-mp-dur>0:00</span>
+            </div>
+
+            <div class="mp-controls">
+              <button type="button" class="mp-text-btn" data-mp-mode title="切换播放模式">
+                列表循环
+              </button>
+
+              <div class="mp-transport">
+                <button type="button" class="mp-icon-btn" data-mp-prev aria-label="上一首" title="上一首">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  class="mp-play-main"
+                  data-mp-play
+                  data-playing="false"
+                  aria-label="播放音乐"
+                  title="播放 / 暂停"
+                >
+                  <svg class="mp-ic-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
+                  <svg class="mp-ic-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                </button>
+
+                <button type="button" class="mp-icon-btn" data-mp-next aria-label="下一首" title="下一首">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                  </svg>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="mp-text-btn"
+                data-mp-lrc-toggle
+                aria-pressed="true"
+                title="显示/隐藏歌词"
+              >
+                词
+              </button>
+            </div>
+
+            <div class="mp-vol-row">
+              <button type="button" class="mp-icon-btn" data-mp-mute aria-label="静音切换" title="静音">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
+                </svg>
+              </button>
+              <input type="range" min="0" max="100" value="70" class="mp-vol-slider" data-mp-vol aria-label="音量" />
+            </div>
+          </div>
+
+          <!-- Right Column: Dedicated Prominent Full-Height Playlist -->
+          <div class="mp-playlist-col">
+            <div class="mp-list-header">
+              <span class="mono" style="color: var(--paper);">歌曲列表</span>
+              <span class="mp-count-pill" data-mp-count>加载中…</span>
+            </div>
+            <div class="mp-list" data-mp-list></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Floating Quick Capsule -->
+      <div class="mp-capsule">
+        <button
+          type="button"
+          class="mp-capsule-play"
+          data-mp-play
+          data-playing="false"
+          aria-label="播放音乐"
+          title="播放 / 暂停"
+        >
+          <span class="mp-disc-sm">
+            <img
+              data-mp-capsule-cover
+              src={firstTrack?.cover || "/favicon.svg"}
+              alt=""
+              width="34"
+              height="34"
+              referrerpolicy="no-referrer"
+            />
+            <span class="mp-disc-overlay">
+              <svg class="mp-ic-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+              <svg class="mp-ic-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+              </svg>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="mp-capsule-body" data-mp-expand title="打开双栏歌单与播放器">
+          <span class="mp-capsule-title" data-mp-capsule-title>{firstTrack?.name || "音乐"}</span>
+          <span class="mp-capsule-sub" data-mp-capsule-sub>{firstTrack?.artist || "点击查看歌单"}</span>
+        </button>
+
+        <span class="mp-eq" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+
+        <button
+          type="button"
+          class="mp-capsule-list-btn"
+          data-mp-expand
+          aria-label="打开歌曲列表"
+          title="打开歌曲列表"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+  )
+}

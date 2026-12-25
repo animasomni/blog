@@ -1,0 +1,171 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import GuestbookBoard from "@components/GuestbookBoard.astro";
+import { siteConfig } from "@config/site";
+import { getPublishedPosts, getCategoryCounts, getTagCounts } from "@utils/posts";
+
+const posts = await getPublishedPosts();
+const categories = getCategoryCounts(posts);
+const tags = getTagCounts(posts);
+const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
+
+function splitBold(text: string): Array<{ text: string; bold: boolean }> {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return { text: part.slice(2, -2), bold: true };
+    }
+    return { text: part, bold: false };
+  });
+}
+---
+
+<BaseLayout
+  title="关于"
+  description={`关于 ${siteConfig.author.name} 与本站架构。`}
+  field="nova"
+>
+  <section class="shell" style="padding-bottom: 72px;">
+    <div class="page-head">
+      <div class="kicker" data-scramble="04 · 个人档案" data-reveal="wipe-right">04 · 个人档案</div>
+      <h1 class="page-title" data-reveal="curtain" data-delay="90">关于 <em class="text-spectrum">{siteConfig.author.name}</em></h1>
+      <p class="page-lead" data-reveal="fade-up" data-delay="180">{siteConfig.subtitle}</p>
+      <p class="page-sub" data-reveal="fade-up" data-delay="240">{siteConfig.author.bio}</p>
+    </div>
+
+    <div class="about-hero-grid">
+      <aside class="holo-card identity-card" data-reveal="slide-left" data-delay="120">
+        <div class="crest" aria-hidden="true">
+          <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
+            <defs>
+              <linearGradient id="crest-ring" x1="8" y1="52" x2="56" y2="12" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38f6ff" />
+                <stop offset="50%" stop-color="#a78bfa" />
+                <stop offset="100%" stop-color="#f43f8e" />
+              </linearGradient>
+            </defs>
+            <ellipse
+              cx="32"
+              cy="33"
+              rx="26"
+              ry="9.5"
+              transform="rotate(-28 32 33)"
+              stroke="url(#crest-ring)"
+              stroke-width="2.4"
+            />
+            <path
+              d="M36.5 13C26.8 13.8 19.5 21.9 19.5 32C19.5 42.1 26.8 50.2 36.5 51C30 48.1 26.2 40.7 26.2 32C26.2 23.3 30 15.9 36.5 13Z"
+              fill="var(--paper)"
+            />
+            <path
+              d="M42 20L44.1 25.9L50 28L44.1 30.1L42 36L39.9 30.1L34 28L39.9 25.9L42 20Z"
+              fill="#38f6ff"
+            />
+          </svg>
+        </div>
+
+        <h2>{siteConfig.author.name}</h2>
+        <p class="muted" style="margin: 4px 0 0; font-size: 13px;">{siteConfig.author.role}</p>
+        <p class="mono" style="margin: 8px 0 0; color: var(--violet);">@{siteConfig.author.handle}</p>
+
+        <div class="identity-stats">
+          <div class="stat-cell">
+            <b>{posts.length}</b>
+            <span>文章</span>
+          </div>
+          <div class="stat-cell">
+            <b>{categories.length}</b>
+            <span>专题</span>
+          </div>
+          <div class="stat-cell">
+            <b>{tags.length}</b>
+            <span>标签</span>
+          </div>
+          <div class="stat-cell">
+            <b>{(totalWords / 1000).toFixed(1)}k</b>
+            <span>字数</span>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px;">
+          <a
+            class="tool-btn"
+            href={siteConfig.author.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub ↗
+          </a>
+          <a class="tool-btn" href="#guestbook">留言板 ↓</a>
+          <a class="tool-btn" href="/links/">友链 →</a>
+          <a class="tool-btn" href="/rss.xml">RSS</a>
+        </div>
+      </aside>
+
+      <div class="about-content-stack">
+        <div class="holo-card bio-card" data-reveal="slide-right" data-delay="160">
+          {
+            siteConfig.author.intro.map((para) => (
+              <p>
+                {splitBold(para).map((seg) =>
+                  seg.bold ? <strong>{seg.text}</strong> : seg.text
+                )}
+              </p>
+            ))
+          }
+        </div>
+
+        <div class="colophon-banner" data-reveal="wipe-right">
+          <div class="mono">{siteConfig.author.colophon.label}</div>
+          <p>{siteConfig.author.colophon.text}</p>
+        </div>
+
+        <section style="margin-top: 12px;">
+          <div class="kicker" data-reveal="wipe-right">技术领域</div>
+          <h2 class="section-title" data-reveal="curtain" style="margin-bottom: 20px;">
+            技术栈与<em class="text-spectrum">工具</em>
+          </h2>
+          <div class="stack-grid">
+            {
+              siteConfig.stackGroups.map((g, idx) => (
+                <div class="holo-card stack-card" data-reveal="flip-up" data-delay={String((idx % 2) * 110)}>
+                  <span class="mono" style="color: var(--gold);">
+                    模块 {g.code}
+                  </span>
+                  <h3>{g.title}</h3>
+                  <div class="tag-row">
+                    {g.tags.map((t) => <span class="mini-tag">{t}</span>)}
+                  </div>
+                  <p>{g.note}</p>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+
+        <section style="margin-top: 16px;">
+          <div class="kicker" data-reveal="wipe-right">演进轨迹</div>
+          <h2 class="section-title" data-reveal="curtain" style="margin-bottom: 24px;">
+            成长<em class="text-spectrum">里程碑</em>
+          </h2>
+          <div class="holo-card" data-reveal="fade-up" style="padding: 28px 28px 28px 24px;">
+            <ol class="spine-timeline">
+              {
+                siteConfig.milestones.map((m, idx) => (
+                  <li data-reveal="slide-right" data-delay={String(idx * 120)}>
+                    <div class="spine-head">
+                      <time>{m.year}</time>
+                      <span class="mini-tag">{m.tag}</span>
+                    </div>
+                    <p>{m.text}</p>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <GuestbookBoard />
+  </section>
+</BaseLayout>

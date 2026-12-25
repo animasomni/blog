@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="as-ring" x1="8" y1="52" x2="56" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38f6ff"/>
+      <stop offset="50%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#f43f8e"/>
+    </linearGradient>
+    <linearGradient id="as-moon" x1="16" y1="12" x2="44" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#38f6ff"/>
+    </linearGradient>
+    <radialGradient id="as-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#05060b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#05060b"/>
+  <circle cx="32" cy="32" r="26" fill="url(#as-glow)"/>
+  <!-- Tilted luminous accretion orbit -->
+  <ellipse cx="32" cy="33" rx="25" ry="9.5" transform="rotate(-28 32 33)" stroke="url(#as-ring)" stroke-width="2.2"/>
+  <!-- Astral crescent eclipse -->
+  <path d="M36.5 14.5C27.4 15.2 20.5 22.8 20.5 32C20.5 41.2 27.4 48.8 36.5 49.5C30.4 46.8 26.8 40 26.8 32C26.8 24 30.4 17.2 36.5 14.5Z" fill="url(#as-moon)"/>
+  <!-- Soul flare star -->
+  <path d="M41 21L42.9 26.1L48 28L42.9 29.9L41 35L39.1 29.9L34 28L39.1 26.1L41 21Z" fill="#ffffff"/>
+  <circle cx="15" cy="43" r="2.2" fill="#38f6ff"/>
+  <circle cx="49" cy="19" r="1.7" fill="#f43f8e"/>
+</svg>

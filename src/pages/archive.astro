@@ -1,0 +1,189 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import PostRow from "@components/PostRow.astro";
+import { getPublishedPosts, getCategoryCounts, getTagCounts } from "@utils/posts";
+
+const posts = await getPublishedPosts();
+const categories = getCategoryCounts(posts);
+const tags = getTagCounts(posts);
+const totalWords = posts.reduce((sum, p) => sum + p.wordCount, 0);
+---
+
+<BaseLayout
+  title="文章归档"
+  description="浏览 animasomni 的全部技术文章，支持按分类、标签与关键词即时筛选。"
+  field="nova"
+>
+  <section class="shell">
+    <div class="page-head">
+      <div class="kicker" data-scramble="02 · 文章索引" data-reveal="wipe-right">02 · 文章索引</div>
+      <h1 class="page-title" data-reveal="curtain" data-delay="90">全部<em class="text-spectrum">文章</em></h1>
+      <p class="page-lead" data-reveal="fade-up" data-delay="180">按主题、标签与时间索引的全部技术笔记。</p>
+      <p class="page-sub" data-reveal="fade-up" data-delay="240">
+        共收录 {posts.length} 篇文章 · {categories.length} 个分类 · {tags.length} 个标签 · 累计{" "}
+        {totalWords.toLocaleString("zh-CN")} 字。
+      </p>
+    </div>
+
+    <div class="filter-bar" data-reveal="fade-up" data-delay="120">
+      <div class="filter-pills" role="group" aria-label="按分类筛选">
+        <button class="filter-pill" type="button" data-cat-filter="" aria-pressed="true">
+          全部<span>{posts.length}</span>
+        </button>
+        {
+          categories.map(([cat, count]) => (
+            <button class="filter-pill" type="button" data-cat-filter={cat} aria-pressed="false">
+              {cat}
+              <span>{count}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <label class="inline-search" aria-label="筛选文章">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="muted">
+          <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.3" />
+          <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+        <input
+          id="archive-filter-input"
+          type="search"
+          placeholder="实时过滤标题或标签…"
+          autocomplete="off"
+        />
+      </label>
+    </div>
+
+    <div class="tag-cloud" role="group" aria-label="按标签筛选">
+      {
+        tags.map(([tag, count]) => (
+          <button class="tag-pill" type="button" data-tag-filter={tag} aria-pressed="false">
+            #{tag} ({count})
+          </button>
+        ))
+      }
+    </div>
+
+    <p id="archive-results-caption" class="mono muted" style="margin: 8px 0 16px;">
+      共显示 {posts.length} / {posts.length} 篇文章
+    </p>
+
+    <div id="archive-list" class="post-stack" style="margin-bottom: 72px;">
+      {posts.map((post, idx) => <PostRow post={post} index={idx} />)}
+    </div>
+
+    <div
+      id="archive-empty"
+      class="holo-card"
+      hidden
+      style="padding: 40px 28px; margin-bottom: 72px; text-align: center;"
+    >
+      <h2 class="cn" style="font-size: 28px; margin: 0 0 8px;">暂无匹配文章</h2>
+      <p class="muted" style="margin: 0 0 20px;">没有找到符合当前筛选条件的文章，试试清空筛选条件。</p>
+      <button id="archive-reset" type="button" class="btn-ghost">重置筛选</button>
+    </div>
+  </section>
+
+  <script>
+    function initArchiveFilters() {
+      const list = document.getElementById("archive-list");
+      const input = document.getElementById("archive-filter-input") as HTMLInputElement | null;
+      const caption = document.getElementById("archive-results-caption");
+      const empty = document.getElementById("archive-empty");
+      const resetBtn = document.getElementById("archive-reset");
+      if (!list || !input) return;
+
+      const listEl = list;
+      const inputEl = input;
+      const rows = Array.from(listEl.querySelectorAll<HTMLAnchorElement>(".post-card"));
+      const catBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-cat-filter]"));
+      const tagBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tag-filter]"));
+
+      const params = new URLSearchParams(window.location.search);
+      let activeCategory = params.get("category") || "";
+      let activeTag = params.get("tag") || "";
+      if (params.get("q")) inputEl.value = params.get("q") || "";
+
+      function applyFilters(syncUrl = true) {
+        const q = inputEl.value.trim().toLowerCase();
+        let visible = 0;
+
+        rows.forEach((row) => {
+          const rowCat = row.dataset.category || "";
+          const rowTags = (row.dataset.tags || "").split(",").filter(Boolean);
+          const hay = row.dataset.search || "";
+
+          const okCat = !activeCategory || rowCat.toLowerCase() === activeCategory.toLowerCase();
+          const okTag =
+            !activeTag || rowTags.some((t) => t.toLowerCase() === activeTag.toLowerCase());
+          const okQuery = !q || q.split(/\s+/).every((part) => hay.includes(part));
+
+          const show = okCat && okTag && okQuery;
+          row.hidden = !show;
+          if (show) visible++;
+        });
+
+        catBtns.forEach((btn) => {
+          const val = btn.dataset.catFilter || "";
+          btn.setAttribute(
+            "aria-pressed",
+            String(val.toLowerCase() === activeCategory.toLowerCase())
+          );
+        });
+
+        tagBtns.forEach((btn) => {
+          const val = btn.dataset.tagFilter || "";
+          btn.setAttribute("aria-pressed", String(val.toLowerCase() === activeTag.toLowerCase()));
+        });
+
+        if (caption) {
+          const parts = [`共显示 ${visible} / ${rows.length} 篇文章`];
+          if (activeCategory) parts.push(`分类：${activeCategory}`);
+          if (activeTag) parts.push(`标签：#${activeTag}`);
+          caption.textContent = parts.join(" · ");
+        }
+
+        if (empty) empty.hidden = visible > 0;
+        listEl.hidden = visible === 0;
+
+        if (syncUrl) {
+          const next = new URLSearchParams();
+          if (activeCategory) next.set("category", activeCategory);
+          if (activeTag) next.set("tag", activeTag);
+          if (q) next.set("q", q);
+          const qs = next.toString();
+          const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+          history.replaceState(null, "", target);
+        }
+      }
+
+      catBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeCategory = btn.dataset.catFilter || "";
+          applyFilters();
+        });
+      });
+
+      tagBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.tagFilter || "";
+          activeTag = activeTag.toLowerCase() === val.toLowerCase() ? "" : val;
+          applyFilters();
+        });
+      });
+
+      inputEl.addEventListener("input", () => applyFilters());
+
+      resetBtn?.addEventListener("click", () => {
+        activeCategory = "";
+        activeTag = "";
+        inputEl.value = "";
+        applyFilters();
+      });
+
+      applyFilters(false);
+    }
+
+    document.addEventListener("astro:page-load", initArchiveFilters);
+  </script>
+</BaseLayout>
